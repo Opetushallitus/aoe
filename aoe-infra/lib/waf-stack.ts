@@ -32,7 +32,7 @@ export class WafStack extends cdk.Stack {
     const visibilityConfig = (metricName: string) => ({
       metricName,
       cloudWatchMetricsEnabled: true,
-      sampledRequestsEnabled: true
+      sampledRequestsEnabled: false
     })
 
     const oaiPmhPath: wafv2.CfnWebACL.StatementProperty = {
