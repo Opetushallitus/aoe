@@ -294,6 +294,11 @@ if (environmentName === 'dev' || environmentName === 'qa' || environmentName ===
     resources: buckets.flatMap((bucket) => [bucket.bucketArn, `${bucket.bucketArn}/*`])
   })
 
+  const s3AbortMultipartUploadPolicyStatement = new PolicyStatement({
+    actions: ['s3:AbortMultipartUpload'],
+    resources: [s3BucketStack.aoeBucket.arnForObjects('*')]
+  })
+
   const s3GetObjectPolicyStatement = new PolicyStatement({
     actions: ['s3:GetObject', 's3:GetObjectVersion'],
     resources: buckets.flatMap((bucket) => [`${bucket.bucketArn}/*`]),
@@ -394,6 +399,7 @@ if (environmentName === 'dev' || environmentName === 'qa' || environmentName ===
     iAmPolicyStatements: [
       aossPolicyStatement,
       s3PolicyStatement,
+      s3AbortMultipartUploadPolicyStatement,
       s3GetObjectPolicyStatement,
       sesIamPolicy
     ],
