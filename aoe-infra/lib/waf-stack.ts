@@ -16,6 +16,7 @@ interface WafStackProps extends StackProps {
 // Requests per IP per 5 minutes. Tune from the count-mode metrics before blocking.
 const RATE_LIMIT = 3000
 const OAI_PMH_RATE_LIMIT = 10000
+const IP_REPUTATION_RATE_LIMIT = 100
 
 const OAI_PMH_PATH_PREFIXES = ['/meta/oaipmh', '/meta/v2/oaipmh']
 
@@ -55,6 +56,10 @@ function visibilityConfig(metricName: string) {
   }
 }
 
+const MANAGED_LABELS = {
+  ipReputation: 'awswaf:managed:aws:amazon-ip-list:AWSManagedIPReputationList'
+}
+
 // CloudFront web ACLs are global (enforced at the edge) but must be created in us-east-1.
 export class WafStack extends Stack {
   readonly webAclArn: string
@@ -89,6 +94,22 @@ export class WafStack extends Stack {
       visibilityConfig: visibilityConfig(name)
     })
 
+    const ipReputationRateLimitRule: RuleProperty = {
+      name: 'IpReputationRateLimit',
+      priority: 13,
+      action: { count: {} },
+      statement: {
+        rateBasedStatement: {
+          aggregateKeyType: 'IP',
+          limit: IP_REPUTATION_RATE_LIMIT,
+          scopeDownStatement: {
+            labelMatchStatement: { scope: 'LABEL', key: MANAGED_LABELS.ipReputation }
+          }
+        }
+      },
+      visibilityConfig: visibilityConfig('IpReputationRateLimit')
+    }
+
     const webAcl = new CfnWebACL(this, 'WebAcl', {
       name: `aoe-${props.environment}`,
       scope: 'CLOUDFRONT',
@@ -97,12 +118,15 @@ export class WafStack extends Stack {
       rules: [
         rateRule('RateLimit', 0, RATE_LIMIT, { notStatement: { statement: oaiPmhPath } }),
         rateRule('OaiPmhRateLimit', 1, OAI_PMH_RATE_LIMIT, oaiPmhPath),
-        blockManagedRuleGroup('AWSManagedRulesAmazonIpReputationList', 10, block),
+        blockManagedRuleGroup('AWSManagedRulesAmazonIpReputationList', 10, block, [
+          countManagedRule('AWSManagedIPReputationList')
+        ]),
         blockManagedRuleGroup('AWSManagedRulesKnownBadInputsRuleSet', 11, block),
         blockManagedRuleGroup('AWSManagedRulesCommonRuleSet', 12, block, [
           // AOE uploads exceed the size rule's fixed limit. Multer enforces the application limit.
           countManagedRule('SizeRestrictions_BODY')
-        ])
+        ]),
+        ipReputationRateLimitRule
       ]
     })
 
@@ -114,7 +138,7 @@ export class WafStack extends Stack {
         { singleHeader: { Name: 'authorization' } },
         { singleHeader: { Name: 'cookie' } }
       ],
-      // Only requests a rule matched; logging every allowed request would cost more than WAF itself.
+      // Keep tuned managed-rule matches visible even if the request has no other Count match.
       // loggingFilter is untyped, so CDK passes it through and the keys must be PascalCase.
       loggingFilter: {
         DefaultBehavior: 'DROP',
@@ -124,7 +148,8 @@ export class WafStack extends Stack {
             Requirement: 'MEETS_ANY',
             Conditions: [
               { ActionCondition: { Action: 'BLOCK' } },
-              { ActionCondition: { Action: 'COUNT' } }
+              { ActionCondition: { Action: 'COUNT' } },
+              { LabelNameCondition: { LabelName: MANAGED_LABELS.ipReputation } }
             ]
           }
         ]
