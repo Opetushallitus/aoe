@@ -58,7 +58,8 @@ function visibilityConfig(metricName: string) {
 
 const MANAGED_LABELS = {
   ipReputation: 'awswaf:managed:aws:amazon-ip-list:AWSManagedIPReputationList',
-  cookieSize: 'awswaf:managed:aws:core-rule-set:SizeRestrictions_Cookie_Header'
+  cookieSize: 'awswaf:managed:aws:core-rule-set:SizeRestrictions_Cookie_Header',
+  missingUserAgent: 'awswaf:managed:aws:core-rule-set:NoUserAgent_Header'
 }
 
 // CloudFront web ACLs are global (enforced at the edge) but must be created in us-east-1.
@@ -111,6 +112,43 @@ export class WafStack extends Stack {
       visibilityConfig: visibilityConfig('IpReputationRateLimit')
     }
 
+    const materialHeadRequest: StatementProperty = {
+      andStatement: {
+        statements: [
+          {
+            byteMatchStatement: {
+              fieldToMatch: { method: {} },
+              positionalConstraint: 'EXACTLY',
+              searchString: 'HEAD',
+              textTransformations: [{ priority: 0, type: 'NONE' }]
+            }
+          },
+          {
+            regexMatchStatement: {
+              fieldToMatch: { uriPath: {} },
+              regexString: '^/materiaali/[0-9]+/?$',
+              textTransformations: [{ priority: 0, type: 'NONE' }]
+            }
+          }
+        ]
+      }
+    }
+
+    const noUserAgentOutsideMaterialHeadRule: RuleProperty = {
+      name: 'NoUserAgentOutsideMaterialHead',
+      priority: 21,
+      action: block ? { block: {} } : { count: {} },
+      statement: {
+        andStatement: {
+          statements: [
+            { labelMatchStatement: { scope: 'LABEL', key: MANAGED_LABELS.missingUserAgent } },
+            { notStatement: { statement: materialHeadRequest } }
+          ]
+        }
+      },
+      visibilityConfig: visibilityConfig('NoUserAgentOutsideMaterialHead')
+    }
+
     const webAcl = new CfnWebACL(this, 'WebAcl', {
       name: `aoe-${props.environment}`,
       scope: 'CLOUDFRONT',
@@ -126,9 +164,12 @@ export class WafStack extends Stack {
         blockManagedRuleGroup('AWSManagedRulesCommonRuleSet', 12, block, [
           // AOE uploads exceed the size rule's fixed limit. Multer enforces the application limit.
           countManagedRule('SizeRestrictions_BODY'),
-          countManagedRule('SizeRestrictions_Cookie_HEADER')
+          countManagedRule('SizeRestrictions_Cookie_HEADER'),
+          countManagedRule('NoUserAgent_HEADER')
         ]),
-        ipReputationRateLimitRule
+        ipReputationRateLimitRule,
+        // Evaluate the AWS labels after the managed groups have applied them.
+        noUserAgentOutsideMaterialHeadRule
       ]
     })
 
@@ -152,7 +193,8 @@ export class WafStack extends Stack {
               { ActionCondition: { Action: 'BLOCK' } },
               { ActionCondition: { Action: 'COUNT' } },
               { LabelNameCondition: { LabelName: MANAGED_LABELS.ipReputation } },
-              { LabelNameCondition: { LabelName: MANAGED_LABELS.cookieSize } }
+              { LabelNameCondition: { LabelName: MANAGED_LABELS.cookieSize } },
+              { LabelNameCondition: { LabelName: MANAGED_LABELS.missingUserAgent } }
             ]
           }
         ]
