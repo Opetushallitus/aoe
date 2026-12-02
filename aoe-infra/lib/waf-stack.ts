@@ -1,8 +1,11 @@
-import * as cdk from 'aws-cdk-lib'
-import * as wafv2 from 'aws-cdk-lib/aws-wafv2'
+import { Stack, StackProps } from 'aws-cdk-lib'
+import { CfnLoggingConfiguration, CfnWebACL } from 'aws-cdk-lib/aws-wafv2'
 import { Construct } from 'constructs'
+import RuleActionOverrideProperty = CfnWebACL.RuleActionOverrideProperty
+import RuleProperty = CfnWebACL.RuleProperty
+import StatementProperty = CfnWebACL.StatementProperty
 
-interface WafStackProps extends cdk.StackProps {
+interface WafStackProps extends StackProps {
   environment: string
   // 'count' only records matches; switch to 'block' once false positives are handled.
   mode: 'count' | 'block'
@@ -16,26 +19,51 @@ const OAI_PMH_RATE_LIMIT = 10000
 
 const OAI_PMH_PATH_PREFIXES = ['/meta/oaipmh', '/meta/v2/oaipmh']
 
-const MANAGED_RULE_GROUPS = [
-  'AWSManagedRulesAmazonIpReputationList',
-  'AWSManagedRulesKnownBadInputsRuleSet',
-  'AWSManagedRulesCommonRuleSet'
-]
+function countManagedRule(name: string): RuleActionOverrideProperty {
+  return {
+    name,
+    actionToUse: { count: {} }
+  }
+}
+
+function blockManagedRuleGroup(
+  name: string,
+  priority: number,
+  block: boolean,
+  ruleActionOverrides?: RuleActionOverrideProperty[]
+): RuleProperty {
+  return {
+    name,
+    priority,
+    overrideAction: block ? { none: {} } : { count: {} },
+    statement: {
+      managedRuleGroupStatement: {
+        vendorName: 'AWS',
+        name,
+        ruleActionOverrides
+      }
+    },
+    visibilityConfig: visibilityConfig(name)
+  }
+}
+
+function visibilityConfig(metricName: string) {
+  return {
+    metricName,
+    cloudWatchMetricsEnabled: true,
+    sampledRequestsEnabled: false
+  }
+}
 
 // CloudFront web ACLs are global (enforced at the edge) but must be created in us-east-1.
-export class WafStack extends cdk.Stack {
+export class WafStack extends Stack {
   readonly webAclArn: string
   constructor(scope: Construct, id: string, props: WafStackProps) {
     super(scope, id, props)
 
     const block = props.mode === 'block'
-    const visibilityConfig = (metricName: string) => ({
-      metricName,
-      cloudWatchMetricsEnabled: true,
-      sampledRequestsEnabled: false
-    })
 
-    const oaiPmhPath: wafv2.CfnWebACL.StatementProperty = {
+    const oaiPmhPath: StatementProperty = {
       orStatement: {
         statements: OAI_PMH_PATH_PREFIXES.map((prefix) => ({
           byteMatchStatement: {
@@ -52,8 +80,8 @@ export class WafStack extends cdk.Stack {
       name: string,
       priority: number,
       limit: number,
-      scopeDownStatement: wafv2.CfnWebACL.StatementProperty
-    ): wafv2.CfnWebACL.RuleProperty => ({
+      scopeDownStatement: StatementProperty
+    ): RuleProperty => ({
       name,
       priority,
       action: block ? { block: {} } : { count: {} },
@@ -61,7 +89,7 @@ export class WafStack extends cdk.Stack {
       visibilityConfig: visibilityConfig(name)
     })
 
-    const webAcl = new wafv2.CfnWebACL(this, 'WebAcl', {
+    const webAcl = new CfnWebACL(this, 'WebAcl', {
       name: `aoe-${props.environment}`,
       scope: 'CLOUDFRONT',
       defaultAction: { allow: {} },
@@ -69,27 +97,16 @@ export class WafStack extends cdk.Stack {
       rules: [
         rateRule('RateLimit', 0, RATE_LIMIT, { notStatement: { statement: oaiPmhPath } }),
         rateRule('OaiPmhRateLimit', 1, OAI_PMH_RATE_LIMIT, oaiPmhPath),
-        ...MANAGED_RULE_GROUPS.map((name, i) => ({
-          name,
-          priority: 10 + i,
-          overrideAction: block ? { none: {} } : { count: {} },
-          statement: {
-            managedRuleGroupStatement: {
-              vendorName: 'AWS',
-              name,
-              // Uploads exceed this rule's fixed 8 KB. Its matches are EXCLUDED_AS_COUNT, which the log filter
-              // drops; multer's FILE_SIZE_LIMIT enforces the real maximum.
-              ...(name === 'AWSManagedRulesCommonRuleSet' && {
-                ruleActionOverrides: [{ name: 'SizeRestrictions_BODY', actionToUse: { count: {} } }]
-              })
-            }
-          },
-          visibilityConfig: visibilityConfig(name)
-        }))
+        blockManagedRuleGroup('AWSManagedRulesAmazonIpReputationList', 10, block),
+        blockManagedRuleGroup('AWSManagedRulesKnownBadInputsRuleSet', 11, block),
+        blockManagedRuleGroup('AWSManagedRulesCommonRuleSet', 12, block, [
+          // AOE uploads exceed the size rule's fixed limit. Multer enforces the application limit.
+          countManagedRule('SizeRestrictions_BODY')
+        ])
       ]
     })
 
-    new wafv2.CfnLoggingConfiguration(this, 'WafLogging', {
+    new CfnLoggingConfiguration(this, 'WafLogging', {
       resourceArn: webAcl.attrArn,
       logDestinationConfigs: [`arn:aws:s3:::${props.logBucketName}`],
       // Counted false positives come from logged-in users; keep their sessions out of the logs.
@@ -105,9 +122,10 @@ export class WafStack extends cdk.Stack {
           {
             Behavior: 'KEEP',
             Requirement: 'MEETS_ANY',
-            Conditions: ['BLOCK', 'COUNT'].map((Action) => ({
-              ActionCondition: { Action }
-            }))
+            Conditions: [
+              { ActionCondition: { Action: 'BLOCK' } },
+              { ActionCondition: { Action: 'COUNT' } }
+            ]
           }
         ]
       }
