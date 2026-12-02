@@ -13,6 +13,7 @@ import { registerOidcStrategy } from '@resource/oidcConfig'
 import { checkAuthenticated } from '@services/authService'
 import { startScheduledTasks, updateReferenceData } from '@util/aoeScheduler'
 import morganLogger from '@util/morganLogger'
+import * as log from '@util/winstonLogger'
 import compression from 'compression'
 import cors, { CorsOptions } from 'cors'
 import express, { Express, Request, Response, Router, NextFunction } from 'express'
@@ -24,19 +25,22 @@ import { initializeIndices } from './search/es'
 import { randomUUID } from 'crypto'
 import { asyncLocalStorage } from './asyncLocalStorage'
 
+// AWS WAF's managed SizeRestrictions_Cookie_HEADER rule counts values above this threshold.
+const WAF_COOKIE_HEADER_LIMIT_BYTES = 10_240
+
 export async function initApp() {
   const app: Express = express()
 
-  app.use(async (req: Request, _res: Response, next: NextFunction) => {
+  app.use((req: Request, _res: Response, next: NextFunction) => {
     const requestId = req.headers['x-amz-cf-id'] ? String(req.headers['x-amz-cf-id']) : randomUUID()
-    await asyncLocalStorage.run(
-      {
-        requestId
-      },
-      async () => {
-        await next()
+    asyncLocalStorage.run({ requestId }, () => {
+      // Node exposes incoming HTTP header values as Latin-1 strings.
+      const cookieHeaderBytes = Buffer.byteLength(req.headers.cookie ?? '', 'latin1')
+      if (cookieHeaderBytes > WAF_COOKIE_HEADER_LIMIT_BYTES) {
+        log.info('Oversized Cookie header', { cookieHeaderBytes })
       }
-    )
+      next()
+    })
   })
 
   app.use(
