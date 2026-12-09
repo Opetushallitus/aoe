@@ -1,0 +1,46 @@
+<mxfile>
+  <diagram name="Ulkoiset komponentit" id="ulkoiset">
+    <mxGraphModel grid="1" gridSize="10">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="users" value="Käyttäjät&lt;br&gt;Opettajat, Oppijat, Kansalaiset" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="320" y="20" width="200" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="aoe" value="aoe.fi-palvelu" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="340" y="140" width="160" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="auth" value="Autentikaatio" style="swimlane;startSize=30;rounded=1;html=1;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="280" width="200" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="authBody" value="• CSC&lt;br&gt;&amp;nbsp;&amp;nbsp;– MPASSid&lt;br&gt;&amp;nbsp;&amp;nbsp;– Haka&lt;br&gt;&amp;nbsp;&amp;nbsp;– Suomi.fi" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;spacingLeft=10;spacingTop=5;" vertex="1" parent="auth">
+          <mxGeometry y="30" width="200" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="meta" value="Metatiedot" style="swimlane;startSize=30;rounded=1;html=1;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="320" y="280" width="200" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="metaBody" value="• OPH koodistot&lt;br&gt;• ePerusteet&lt;br&gt;• Organisaatiopalvelu&lt;br&gt;• koodistot.suomi.fi&lt;br&gt;• Finto YSO" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;spacingLeft=10;spacingTop=5;" vertex="1" parent="meta">
+          <mxGeometry y="30" width="200" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="pub" value="Julkaisu" style="swimlane;startSize=30;rounded=1;html=1;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="600" y="280" width="200" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="pubBody" value="• Finna (OAI-PMH)&lt;br&gt;• URN-tunniste (Kansalliskirjasto)" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;spacingLeft=10;spacingTop=5;" vertex="1" parent="pub">
+          <mxGeometry y="30" width="200" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="users" target="aoe">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="aoe" target="auth">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="aoe" target="meta">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="aoe" target="pub">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
