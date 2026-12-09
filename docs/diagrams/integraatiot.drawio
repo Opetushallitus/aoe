@@ -257,13 +257,7 @@
         <mxCell id="K_0vYsmfWWSJ0wtVJfEQ-69" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Nuolen lähde kutsuu nuolen osoittamaa palvelua" vertex="1">
           <mxGeometry height="30" width="150" x="1250" y="55" as="geometry" />
         </mxCell>
-      <mxCell id="K_0vYsmfWWSJ0wtVJfEQ-6" parent="1" style="rounded=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" value="H5P Hub&#xa;api.h5p.org" vertex="1"><mxGeometry height="50" width="140" x="200" y="50" as="geometry" /></mxCell><mxCell id="K_0vYsmfWWSJ0wtVJfEQ-34" edge="1" parent="1" source="K_0vYsmfWWSJ0wtVJfEQ-4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="K_0vYsmfWWSJ0wtVJfEQ-6">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell><mxCell id="K_0vYsmfWWSJ0wtVJfEQ-35" connectable="0" parent="K_0vYsmfWWSJ0wtVJfEQ-34" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="GET&lt;br&gt;https://api.h5p.org/v1/content-types/" vertex="1">
-          <mxGeometry relative="1" x="0.75" y="0" as="geometry">
-            <mxPoint x="-175" y="-83" as="offset" />
-          </mxGeometry>
-        </mxCell></root>
+      </root>
     </mxGraphModel>
   </diagram>
 </mxfile>
