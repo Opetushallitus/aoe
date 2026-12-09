@@ -2,7 +2,7 @@
 
 ## 1. aoe-web-frontend
 
-**Angular 21** (TypeScript) | Tarjoillaan S3:sta CloudFrontin takaa
+**Angular 22** (TypeScript) | Tarjoillaan S3:sta CloudFrontin takaa
 
 Käyttäjille näkyvä single-page-sovellus. Sitä käytetään sitä oppimateriaalien selaamiseen, hakemiseen, julkaisemiseen, arvioimiseen ja järjestämiseen. Tarjoaa myös ylläpitokäyttöliittymän moderointiin, analytiikkaan ja materiaalien hallintaan sekä upotettavan materiaalinäkymän kolmansien osapuolten sivustoille. Tukee suomea, englantia ja ruotsia.
 
@@ -67,6 +67,9 @@ Keskeinen API-palvelu. Hoitaa kaiken liiketoimintalogiikan: materiaalien CRUD-op
 | `aoe`          | Oppimateriaalitiedostot (ääni, video, asiakirjat, H5P-paketit) |
 | `aoepdf`       | Office-tiedostojen PDF-muunnokset (LibreOfficen kautta)        |
 | `aoethumbnail` | Materiaalien ja kokoelmien pikkukuvat                          |
+| `aoe-uploaded-materials` | Puretut H5P- ja HTML-ZIP-paketit (`files/{record-id}/{sha256}/`), tarjoillaan CloudFrontin polusta `/files/*` |
+
+**H5P-sisältö:** H5P-paketti on ZIP, jonka juuressa on `h5p.json`. Latauksessa (`.h5p`-pääte ratkaisee MIME-tyypin sijaan) backend purkaa paketin suoraan S3:sta S3:een ranged GET -pyynnöillä ilman paikallista levyä (`filePreviewService.extractFilePreview`, enintään 5 GiB ja 100 000 tiedostoa) ja tallentaa purkupolun tauluun `file_preview`. Rikkinäinen paketti (ei `h5p.json`-tiedostoa) hylätään vastauksella HTTP 400. Toisto: frontend upottaa iframeen osoitteen `/h5p/play/{filekey}`, joka palauttaa HTML-sivun; sivu ajaa [h5p-standalone](https://github.com/tunapanda/h5p-standalone)-soittimen frontendin polusta `/assets/h5p-standalone` ja lukee paketin tiedostot polusta `/files/...`. Sessioita tai evästeitä ei luoda. Ulkoisia H5P-palveluita (H5P Hub / `api.h5p.org`, Lumi) ei käytetä (AOE-145).
 
 **Analytiikkatapahtumat** kirjoitetaan suoraan PostgreSQL:ään (`material_activity`- ja `search_requests`-tauluihin). User-agentit, jotka vastaavat `ANALYTICS_EXCLUDED_AGENT_IDENTIFIERS`-asetusta (esim. `oersi`), jätetään pois.
 
