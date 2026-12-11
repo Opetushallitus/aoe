@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@types/node": "24.19.4",
-    "knip": "6.50.0",
+    "knip": "6.51.1",
     "typescript": "7.0.2"
   }
 }
