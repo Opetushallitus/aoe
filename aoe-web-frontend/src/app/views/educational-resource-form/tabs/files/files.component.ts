@@ -6,7 +6,9 @@ import {
   OnInit,
   Output,
   TemplateRef,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
+  DestroyRef,
+  inject
 } from '@angular/core'
 import {
   AbstractControl,
@@ -27,6 +29,7 @@ import { fileDisplayName, textInputValidator, validateFilename } from '@shared/s
 import { KoodistoService } from '@services/koodisto.service'
 import { MaterialService } from '@services/material.service'
 import { AuthService } from '@services/auth.service'
+import { FeatureService } from '@services/feature.service'
 import { UploadMessage } from '@models/upload-message'
 import { Language } from '@models/koodisto/language'
 import { UploadedFile } from '@models/uploaded-file'
@@ -77,7 +80,13 @@ export class FilesComponent implements OnInit, OnDestroy {
   form: FormGroup
   lang: string = this.translate.getCurrentLang()
   languages: Language[]
-  lastIndexOfUploadedFiles: number = 0
+  uploadedCount: number = 0
+  newMaterialForm = false
+  // Flag off keeps the old numbering, which starts one lower and overlaps the last uploaded file.
+  get firstPriority(): number {
+    return this.newMaterialForm ? this.uploadedCount : Math.max(0, this.uploadedCount - 1)
+  }
+  private destroyed = false
   modalRef: BsModalRef
   otherLangs: string[]
   savedData: any
@@ -107,12 +116,22 @@ export class FilesComponent implements OnInit, OnDestroy {
     private modalService: BsModalService,
     private router: Router,
     private titleSvc: Title,
-    private translate: TranslateService
-  ) {}
+    private translate: TranslateService,
+    private featureService: FeatureService
+  ) {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true))
+  }
 
   ngOnInit(): void {
     this.setLabels()
-    // this.emitterUploadActive.emit(false);
+    this.featureService.newMaterialForm$.subscribe((enabled) => (this.newMaterialForm = enabled))
+    const pendingFiles = this.materialService.pendingFiles
+    this.materialService.pendingFiles = undefined
+    if (pendingFiles) {
+      this.videoFiles = pendingFiles.controls.flatMap((ctrl: AbstractControl, i: number) =>
+        mimeTypes.video.includes(ctrl.get('file').value?.type) ? [i] : []
+      )
+    }
     this.form = this.fb.group({
       name: this.fb.group({
         fi: this.fb.control(null, [
@@ -128,7 +147,7 @@ export class FilesComponent implements OnInit, OnDestroy {
           textInputValidator()
         ])
       }),
-      files: this.fb.array([this.createFile(), this.createFile()])
+      files: pendingFiles ?? this.fb.array([this.createFile(), this.createFile()])
     })
     this.updateLanguages()
     this.subscriptionLanguageChange = this.translate.onLangChange.subscribe(
@@ -155,9 +174,7 @@ export class FilesComponent implements OnInit, OnDestroy {
     )
     this.subscriptionUploadedFiles = this.uploadedFiles$.subscribe(
       (uploadedFiles: UploadedFile[]): void => {
-        if (uploadedFiles?.length > 0) {
-          this.lastIndexOfUploadedFiles = uploadedFiles.length - 1
-        }
+        this.uploadedCount = uploadedFiles?.length ?? 0
       }
     )
     this.koodistoService.updateLanguages()
@@ -172,6 +189,12 @@ export class FilesComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.submitted === false && this.form.dirty && this.form.valid) {
       this.saveData()
+    }
+    const hasPendingFiles = this.files.controls.some(
+      (ctrl: AbstractControl) => ctrl.get('file').value || ctrl.get('link').value
+    )
+    if (this.newMaterialForm && !this.uploadActive && !this.hasUploadIssues && hasPendingFiles) {
+      this.materialService.pendingFiles = this.files
     }
     this.subscriptionEducationalMaterialID.unsubscribe()
     this.subscriptionLanguage.unsubscribe()
@@ -397,7 +420,7 @@ export class FilesComponent implements OnInit, OnDestroy {
             link: file.link,
             displayName: file.displayName,
             language: file.language,
-            priority: this.lastIndexOfUploadedFiles + i
+            priority: this.firstPriority + i
           }),
           metadata: file
         })
@@ -409,7 +432,7 @@ export class FilesComponent implements OnInit, OnDestroy {
           JSON.stringify({
             displayName: file.displayName,
             language: file.language,
-            priority: this.lastIndexOfUploadedFiles + i
+            priority: this.firstPriority + i
           })
         )
         // Append a file upload task if available.
@@ -501,6 +524,9 @@ export class FilesComponent implements OnInit, OnDestroy {
     this.uploadActive = false
     this.completedIndexes.clear()
     this.materialService.clearUploadResponses()
+    if (this.destroyed) {
+      return
+    }
     void this.router.navigate(['/lisaa-oppimateriaali', 2])
   }
 
@@ -528,6 +554,10 @@ export class FilesComponent implements OnInit, OnDestroy {
     if (this.completedUploads === this.totalFileCount) {
       this.completedIndexes.clear()
       this.materialService.clearUploadResponses()
+      this.files.clear()
+      if (this.destroyed) {
+        return
+      }
       void this.router.navigate(['/lisaa-oppimateriaali', 2])
     } else {
       // console.log('RESPONSES:', this.materialService.getUploadResponses());

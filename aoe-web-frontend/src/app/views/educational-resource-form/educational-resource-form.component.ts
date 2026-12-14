@@ -109,6 +109,7 @@ export class EducationalResourceFormComponent implements OnInit, OnDestroy {
     this.subscriptionTranslate.unsubscribe()
     sessionStorage.removeItem(storageKeys.newERLSKey)
     this.materialService.clearEducationalMaterialID()
+    this.materialService.pendingFiles = null
   }
 
   @HostListener('window:beforeunload')

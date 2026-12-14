@@ -1,5 +1,6 @@
 @if (educationalMaterialEditForm) {
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
+    <h2>{{ "forms.educationalResource.nav.files" | translate }}</h2>
     <div class="form-group">
       <div class="row g-2 align-items-end">
         <div class="col" formGroupName="name">
@@ -173,6 +174,9 @@
                       id="{{ 'newFile' + i }}"
                       [lang]="lang"
                       (change)="onFileChange($event, i)" />
+                    @if (material.get('newFile').value?.name) {
+                      <div class="form-text">{{ material.get('newFile').value.name }}</div>
+                    }
                     @if (material.get('newFile')?.hasError('fileTooLarge')) {
                       <div class="invalid-feedback d-block">
                         {{ "forms.educationalResource.files.file.errors.tooLarge" | translate }}
@@ -594,6 +598,9 @@
                     id="{{ 'newMaterialFile' + i }}"
                     [lang]="lang"
                     (change)="onFileChange($event, i)" />
+                  @if (material.get('newFile').value?.name) {
+                    <div class="form-text">{{ material.get('newFile').value.name }}</div>
+                  }
                   @if (material.get('newFile')?.hasError('fileTooLarge')) {
                     <div class="invalid-feedback d-block">
                       {{ "forms.educationalResource.files.file.errors.tooLarge" | translate }}

@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core'
+import { FormArray } from '@angular/forms'
 import {
   HttpClient,
   HttpErrorResponse,
@@ -55,6 +56,7 @@ export class MaterialService {
   >([])
 
   public lang: string = this.translate.getCurrentLang()
+  public pendingFiles?: FormArray
   public material$$: Subject<EducationalMaterial> = new Subject<EducationalMaterial>()
   public uploadedFiles$: Observable<UploadedFile[] | null> = this.uploadedFiles$$.asObservable()
   public uploadResponses$: Observable<UploadMessage[]> = this.uploadResponses$$.asObservable()

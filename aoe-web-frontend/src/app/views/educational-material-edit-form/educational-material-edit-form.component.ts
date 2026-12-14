@@ -33,7 +33,7 @@ import { EditExtendedDetailsComponent as EditExtendedDetailsComponent_1 } from '
 import { EditLicenseComponent as EditLicenseComponent_1 } from './tabs/edit-license/edit-license.component'
 import { EditBasedOnDetailsComponent as EditBasedOnDetailsComponent_1 } from './tabs/edit-based-on-details/edit-based-on-details.component'
 import { EditPreviewComponent as EditPreviewComponent_1 } from './tabs/edit-preview/edit-preview.component'
-import { AsyncPipe } from '@angular/common'
+import { AsyncPipe, NgClass } from '@angular/common'
 
 @Component({
   selector: 'app-educational-material-edit-form',
@@ -52,6 +52,7 @@ import { AsyncPipe } from '@angular/common'
     EditBasedOnDetailsComponent_1,
     EditPreviewComponent_1,
     AsyncPipe,
+    NgClass,
     TranslatePipe
   ]
 })
@@ -63,6 +64,7 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
   noPermissionTitle: string
   noPermissionMessage: string
   abortMessage: string
+  uploadActive = false
 
   educationalMaterialEditForm$: Observable<EducationalMaterialForm> =
     this.materialService.educationalMaterialEditForm$

@@ -1068,9 +1068,12 @@ app-educational-material-card {
   font-weight: 300;
 
   &.navigation-disabled {
-    a {
-      cursor: not-allowed;
+    // Dim the arrows with the tabs; the current tab stays as it is.
+    .list-inline-item:not(:has(.active)) {
       opacity: 0.5;
+    }
+
+    a {
       pointer-events: none;
       text-decoration: none;
     }

@@ -6,7 +6,9 @@ import {
   OnInit,
   Output,
   TemplateRef,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
+  DestroyRef,
+  inject
 } from '@angular/core'
 import {
   AbstractControl,
@@ -52,7 +54,6 @@ import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-butto
 @Component({
   selector: 'app-tabs-edit-files',
   templateUrl: './edit-files.component.html',
-  styleUrls: ['./edit-files.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
@@ -68,6 +69,7 @@ import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-butto
 export class EditFilesComponent implements OnInit, OnDestroy {
   @Input() tabId: number
   @Output() abortEdit: EventEmitter<any> = new EventEmitter()
+  @Output() uploadActive: EventEmitter<boolean> = new EventEmitter()
 
   form: FormGroup
   educationalMaterialEditForm: EducationalMaterialForm = null
@@ -92,6 +94,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
   // step advanced with rows that had never been given their material id.
   uploadInProgress: boolean = false
   pendingUploads: number = 0
+  private destroyed = false
 
   constructor(
     private fb: FormBuilder,
@@ -102,7 +105,9 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     private router: Router,
     private titleService: Title,
     private authService: AuthService
-  ) {}
+  ) {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true))
+  }
 
   ngOnInit(): void {
     this.setTitle()
@@ -143,6 +148,9 @@ export class EditFilesComponent implements OnInit, OnDestroy {
         this.isVersioned = educationalMaterialEditForm.isVersioned
         this.form.patchValue(educationalMaterialEditForm)
         this.patchFileDetails(educationalMaterialEditForm.fileDetails)
+        if (this.materialDetailsArray.value.some((m) => m.newFile || m.newLink)) {
+          this.form.markAsDirty()
+        }
         this.materialService.educationalMaterialEditForm$.subscribe(
           (educationalMaterialEditForm: EducationalMaterialForm): void => {
             this.educationalMaterialEditForm = educationalMaterialEditForm
@@ -233,9 +241,9 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     return this.fb.group({
       id: this.fb.control(file.id),
       file: this.fb.control(file.file),
-      newFile: [''],
+      newFile: [file.newFile ?? ''],
       link: this.fb.control(file.link),
-      newLink: this.fb.control(null, [
+      newLink: this.fb.control(file.newLink, [
         Validators.pattern(validatorParams.file.link.pattern),
         Validators.maxLength(validatorParams.file.link.maxLength)
       ]),
@@ -584,6 +592,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     // Subtitles are uploaded after the files they belong to, so the step stays locked
     // until these have settled too.
     this.uploadInProgress = true
+    this.uploadActive.emit(true)
     this.pendingUploads = this.materialDetailsArray.value.reduce(
       (total: number, material): number =>
         total + (material.subtitles ?? []).filter((subtitle) => subtitle.newSubtitle).length,
@@ -636,6 +645,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     this.pendingUploads = Math.max(0, this.pendingUploads - 1)
     if (this.pendingUploads === 0) {
       this.uploadInProgress = false
+      this.uploadActive.emit(false)
     }
   }
 
@@ -775,6 +785,9 @@ export class EditFilesComponent implements OnInit, OnDestroy {
    * Redirects user to the next tab.
    */
   redirectToNextTab(): void {
+    if (this.destroyed) {
+      return
+    }
     void this.router.navigate([
       '/muokkaa-oppimateriaalia',
       this.educationalMaterialID,
@@ -804,9 +817,9 @@ export class EditFilesComponent implements OnInit, OnDestroy {
           this.calculateNewSubtitleCount()
           if (this.newMaterialCount > 0) {
             this.uploadInProgress = true
+            this.uploadActive.emit(true)
             this.uploadMaterials()
           } else if (this.newSubtitleCount > 0) {
-            this.uploadInProgress = true
             this.uploadSubtitles()
           } else {
             this.saveMaterial()

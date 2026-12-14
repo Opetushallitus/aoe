@@ -2,7 +2,7 @@
   <div class="container">
     <h1>{{ "forms.editEducationalResource.title" | translate }}</h1>
 
-    <ul class="list-inline material-form-tabs">
+    <ul class="list-inline material-form-tabs" [ngClass]="uploadActive ? 'navigation-disabled' : ''">
       <li class="list-inline-item">
         <a [routerLink]="['/muokkaa-oppimateriaalia', educationalMaterialID, 1]" routerLinkActive="active">
           {{ "forms.educationalResource.nav.files" | translate }}
@@ -75,7 +75,8 @@
         @case (1) {
           <app-tabs-edit-files
             [tabId]="1"
-          (abortEdit)="openConfirmModal(confirmAbort)"></app-tabs-edit-files>
+          (abortEdit)="openConfirmModal(confirmAbort)"
+          (uploadActive)="uploadActive = $event"></app-tabs-edit-files>
         }
         @case (2) {
           <app-tabs-edit-basic-details

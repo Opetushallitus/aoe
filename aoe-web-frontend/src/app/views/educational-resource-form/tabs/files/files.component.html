@@ -145,7 +145,7 @@
     <fieldset class="form-group border-bottom" formArrayName="files">
       <ng-container [formGroupName]="i">
         <h4>
-          {{ i + 1 }}{{ "forms.educationalResource.files.file.title" | translate }}
+          {{ uploadedCount + i + 1 }}{{ "forms.educationalResource.files.file.title" | translate }}
           <app-tooltip-button key="forms.educationalResource.files.file.tooltip" variant="help"></app-tooltip-button>
         </h4>
         <div class="row g-2 align-items-end">
@@ -160,6 +160,9 @@
                 id="{{ 'file' + i }}"
                 [lang]="lang"
                 (change)="onFileChange($event, i)" />
+              @if (file.get('file').value?.name) {
+                <div class="form-text">{{ file.get('file').value.name }}</div>
+              }
               @if (file.get('file')?.hasError('fileTooLarge')) {
                 <div class="invalid-feedback d-block">
                   {{ "forms.educationalResource.files.file.errors.tooLarge" | translate }}

@@ -1,5 +1,6 @@
 @if (material) {
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
+    <h2>{{ "forms.educationalResource.nav.basicDetails" | translate }}</h2>
     <div class="row">
       <div class="col-md-2 text-center">
         @if (thumbnailSrc) {
