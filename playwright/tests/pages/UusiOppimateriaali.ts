@@ -43,7 +43,7 @@ export type TaytaVerkkosivuOpts = {
 }
 
 export const UusiOppimateriaali = (page: Page) => {
-  const taytaJaTallennaUusiMateriaali = async (materiaaliNimi: string, opts: TaytaOpts = {}) => {
+  const taytaUusiMateriaali = async (materiaaliNimi: string, opts: TaytaOpts = {}) => {
     const { form } = MateriaaliFormi(page)
     await form.oppimateriaalinNimi(materiaaliNimi)
     const tiedostot = opts.tiedostot ?? [{}]
@@ -87,9 +87,7 @@ export const UusiOppimateriaali = (page: Page) => {
     if (opts.perustiedot?.organisaatio) {
       await perustiedot.lisaaOrganisaatio(opts.perustiedot.organisaatio)
     }
-    if (opts.perustiedot?.kuvaus) {
-      await perustiedot.taytaKuvaus(opts.perustiedot.kuvaus)
-    }
+    await perustiedot.taytaKuvaus(opts.perustiedot?.kuvaus ?? 'Testimateriaalin kuvaus')
     const koulutustiedot = await perustiedot.seuraava()
     const koulutusasteet = opts.koulutustiedot?.koulutusasteet ?? ['korkeakoulutus']
     await koulutustiedot.valitseKoulutusasteet(...koulutusasteet)
@@ -139,7 +137,10 @@ export const UusiOppimateriaali = (page: Page) => {
     if (opts.hyodynnetytMateriaalit) {
       await hyodynnetytMateriaalit.lisaaHyodynnettyMateriaali(opts.hyodynnetytMateriaalit)
     }
-    const esikatseluJaTallennus = await hyodynnetytMateriaalit.seuraava()
+    return await hyodynnetytMateriaalit.seuraava()
+  }
+  const taytaJaTallennaUusiMateriaali = async (materiaaliNimi: string, opts: TaytaOpts = {}) => {
+    const esikatseluJaTallennus = await taytaUusiMateriaali(materiaaliNimi, opts)
     return await esikatseluJaTallennus.tallenna(materiaaliNimi)
   }
   const taytaJaTallennaUusiVerkkosivuMateriaali = async (
@@ -154,6 +155,7 @@ export const UusiOppimateriaali = (page: Page) => {
     await perustiedot.lisaaHenkilo()
     await perustiedot.lisaaAsiasana()
     await perustiedot.lisaaOppimateriaalinTyyppi()
+    await perustiedot.taytaKuvaus('Testimateriaalin kuvaus')
     const koulutustiedot = await perustiedot.seuraava()
     const koulutusasteet = opts.koulutustiedot?.koulutusasteet ?? ['korkeakoulutus']
     await koulutustiedot.valitseKoulutusasteet(...koulutusasteet)
@@ -167,6 +169,7 @@ export const UusiOppimateriaali = (page: Page) => {
   return {
     header: Header(page),
     ...MateriaaliFormi(page),
+    taytaUusiMateriaali,
     taytaJaTallennaUusiMateriaali,
     taytaJaTallennaUusiVerkkosivuMateriaali
   }

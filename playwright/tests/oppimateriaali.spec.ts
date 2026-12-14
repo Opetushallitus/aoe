@@ -130,6 +130,26 @@ test('epäonnistunut tallennus näyttää virheen eikä tyhjennä esikatselua', 
   expect(await uusi.getMateriaaliNumero()).not.toBe(materialId)
 })
 
+test('lataamaton tiedosto estää tallennuksen ja sen voi ladata tiedostovälilehdellä', async ({
+  page
+}) => {
+  test.setTimeout(3 * 60 * 1000)
+  await Etusivu(page).goto()
+  const omatMateriaalit = await Etusivu(page).header.clickOmatMateriaalit()
+  const uusiMateriaali = await omatMateriaalit.luoUusiMateriaali()
+  const nimi = uusiMateriaali.randomMateriaaliNimi('Lataamaton')
+  const esikatselu = await uusiMateriaali.taytaUusiMateriaali(nimi)
+
+  const tiedostot = await esikatselu.siirryTiedostoValilehdelle()
+  await tiedostot.lisaaTiedosto('test-image.png')
+  const esikatseluIlmanLatausta = await tiedostot.siirryEsikatseluValilehdelle()
+
+  const tiedostotTaas = await esikatseluIlmanLatausta.palaaLataamattomiinTiedostoihin()
+  await tiedostotTaas.seuraava()
+  const materiaali = await (await tiedostotTaas.siirryEsikatseluValilehdelle()).tallenna(nimi)
+  await materiaali.expectTiedosto('test-image.png')
+})
+
 test('tiedostovaiheen toistuva lähetys ei jätä tiedostoa ilman id:tä', async ({ page }) => {
   test.setTimeout(3 * 60 * 1000)
 

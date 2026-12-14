@@ -347,7 +347,8 @@
           },
           "errors": { "tooLarge": "File is too large. The maximum allowed size is 5 GB." },
           "addFile": "Add a file",
-          "error": "Add at least one file or link"
+          "error": "Add at least one file or link",
+          "notUploaded": "Some files have not been uploaded yet. Upload them on the files tab."
         },
         "uploadedFiles": {
           "title": "Uploaded files",
@@ -687,7 +688,8 @@
           "keywords": "Keywords",
           "learningResourceTypes": "Learning Resource Type",
           "educationalLevels": "Educational Level",
-          "license": "License"
+          "license": "License",
+          "description": "Description"
         },
         "addMissingDetail": "Fill in the information"
       }

@@ -347,7 +347,8 @@
           },
           "errors": { "tooLarge": "Tiedosto on liian suuri. Suurin sallittu koko on 5 Gt." },
           "addFile": "Lisää tiedosto",
-          "error": "Lisää vähintään yksi tiedosto tai linkki"
+          "error": "Lisää vähintään yksi tiedosto tai linkki",
+          "notUploaded": "Osa tiedostoista on vielä lataamatta. Lataa ne Tiedostot-välilehdellä."
         },
         "uploadedFiles": {
           "title": "Ladatut tiedostot",
@@ -687,7 +688,8 @@
           "keywords": "Asiasanat",
           "learningResourceTypes": "Oppimateriaalin tyyppi",
           "educationalLevels": "Koulutusasteet",
-          "license": "Lisenssi"
+          "license": "Lisenssi",
+          "description": "Kuvaus"
         },
         "addMissingDetail": "Lisää puuttuva tieto"
       }

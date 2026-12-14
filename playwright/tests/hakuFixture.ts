@@ -20,6 +20,7 @@ export const test = base.extend<{ julkaistuMateriaaliNimi: string }>({
     await perustiedot.lisaaHenkilo()
     await perustiedot.lisaaAsiasana()
     await perustiedot.lisaaOppimateriaalinTyyppi()
+    await perustiedot.taytaKuvaus('Testimateriaalin kuvaus')
 
     const koulutustiedot = await perustiedot.seuraava()
     await koulutustiedot.valitseKoulutusasteet('korkeakoulutus')

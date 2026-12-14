@@ -1,24 +1,20 @@
 import {
   Component,
+  DestroyRef,
   EventEmitter,
   Input,
-  OnDestroy,
   OnInit,
   Output,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
+  inject
 } from '@angular/core'
-import {
-  FormBuilder,
-  FormControl,
-  FormGroup,
-  Validators,
-  ReactiveFormsModule
-} from '@angular/forms'
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms'
 import { Router, RouterLink } from '@angular/router'
 import { Title } from '@angular/platform-browser'
 import { CdkDragDrop, moveItemInArray, CdkDropList, CdkDrag } from '@angular/cdk/drag-drop'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
-import { Observable, Subscription } from 'rxjs'
+import { Observable, combineLatest } from 'rxjs'
 
 import { storageKeys } from '@constants/storage-keys'
 import { getUniqueFrameworks } from '@shared/shared.module'
@@ -27,7 +23,8 @@ import { AlignmentObjectExtended } from '@models/alignment-object-extended'
 import { UploadedFile } from '@models/uploaded-file'
 import { Subtitle } from '@models/subtitle'
 import { koodistoSources } from '@constants/koodisto-sources'
-import { ignored2019Subjects, ignoredSubjects } from '@constants/ignored-subjects'
+import { PublishCheck, publishCheck } from '@shared/publish-check'
+import { FeatureService } from '@services/feature.service'
 import { PreviewRowComponent } from '../../../../components/preview-row/preview-row.component'
 import { FocusRemoverDirective } from '../../../../directives/focus-remover.directive'
 import { AsyncPipe, DatePipe } from '@angular/common'
@@ -48,7 +45,7 @@ import { AsyncPipe, DatePipe } from '@angular/common'
     TranslatePipe
   ]
 })
-export class PreviewComponent implements OnInit, OnDestroy {
+export class PreviewComponent implements OnInit {
   @Input() educationalMaterialID$: Observable<number>
   @Input() uploadedFiles$: Observable<UploadedFile[]>
   @Output() abortEdit: EventEmitter<any> = new EventEmitter()
@@ -98,67 +95,33 @@ export class PreviewComponent implements OnInit, OnDestroy {
   typicalAgeRange: string
 
   form: FormGroup
-  // uploadedFiles$: Observable<UploadedFile[]> = this.materialService.uploadedFiles$;
-
-  subscriptionEducationalMaterialID: Subscription
-  subscriptionLangChange: Subscription
-  subscriptionUploadedFiles: Subscription
+  check: PublishCheck
+  private destroyRef = inject(DestroyRef)
 
   constructor(
     private fb: FormBuilder,
     private router: Router,
     private materialService: MaterialService,
     private translate: TranslateService,
-    private titleService: Title
+    private titleService: Title,
+    private featureService: FeatureService
   ) {}
 
   ngOnInit(): void {
     this.setTitle()
-    this.subscriptionLangChange = this.translate.onLangChange.subscribe(
-      (event: LangChangeEvent): void => {
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event: LangChangeEvent): void => {
         this.lang = event.lang
         this.setTitle()
-      }
-    )
-    this.subscriptionEducationalMaterialID = this.educationalMaterialID$.subscribe(
-      (educationalMaterialID: number): void => {
+      })
+    this.educationalMaterialID$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((educationalMaterialID: number): void => {
         this.educationalMaterialID = educationalMaterialID
-      }
-    )
+      })
     this.savedData = JSON.parse(sessionStorage.getItem(storageKeys.newERLSKey))
-    this.form = this.fb.group({
-      hasName: this.fb.control(false, [Validators.requiredTrue]),
-      hasMaterial: this.fb.control(false, [Validators.requiredTrue]),
-      hasAuthor: this.fb.control(false, [Validators.requiredTrue]),
-      hasKeyword: this.fb.control(false, [Validators.requiredTrue]),
-      hasLearningResourceType: this.fb.control(false, [Validators.requiredTrue]),
-      hasEducationalLevel: this.fb.control(false, [Validators.requiredTrue]),
-      shouldHaveBasicEduObjectivesAndContents: this.fb.control(false),
-      hasBasicEduObjectives: this.fb.control(false, [Validators.requiredTrue]),
-      hasBasicEduContents: this.fb.control(false, [Validators.requiredTrue]),
-      shouldHaveUppSecondaryEduObjectivesAndContents: this.fb.control(false),
-      hasUpperSecondaryEduModules: this.fb.control(false, [Validators.requiredTrue]),
-      hasUpperSecondaryEduObjectives: this.fb.control(false, [Validators.requiredTrue]),
-      hasUpperSecondaryEduContents: this.fb.control(false, [Validators.requiredTrue]),
-      hasLicense: this.fb.control(false, [Validators.requiredTrue]),
-      confirm: this.fb.control(false, [Validators.requiredTrue])
-    })
-    this.subscriptionUploadedFiles = this.uploadedFiles$.subscribe(
-      (uploadedFiles: UploadedFile[]): void => {
-        this.uploadedFiles = uploadedFiles
-        this.form.get('hasMaterial').setValue(uploadedFiles?.length > 0)
-      }
-    )
-    if (this.savedData?.name?.fi || this.savedData?.name?.sv || this.savedData?.name?.en) {
-      this.form.get('hasName').setValue(true)
-    }
-    this.form.get('hasAuthor').setValue(this.savedData?.authors?.length > 0)
-    this.form.get('hasKeyword').setValue(this.savedData?.keywords?.length > 0)
-    this.form
-      .get('hasLearningResourceType')
-      .setValue(this.savedData?.learningResourceTypes?.length > 0)
-    this.form.get('hasEducationalLevel').setValue(this.savedData?.educationalLevels?.length > 0)
-    this.form.get('hasLicense').setValue(this.savedData?.license?.length > 0)
+    this.form = this.fb.group({ confirm: this.fb.control(false, [Validators.requiredTrue]) })
     this.earlyChildhoodEducationSubjects = this.savedData?.alignmentObjects?.filter(
       (alignmentObject: AlignmentObjectExtended) =>
         alignmentObject.source === koodistoSources.earlyChildhoodSubjects
@@ -330,60 +293,26 @@ export class PreviewComponent implements OnInit, OnDestroy {
       }`
     }
 
-    if (this.basicStudySubjects?.length > 0) {
-      this.hasBasicEduObjectivesCtrl.setValue(this.basicStudyObjectives?.length > 0)
-      this.hasBasicEduContentsCtrl.setValue(this.basicStudyContents?.length > 0)
-
-      const ignoredSubjectsList = this.basicStudySubjects.filter(
-        (subject: AlignmentObjectExtended) => ignoredSubjects.includes(subject.key.toString())
-      )
-
-      this.shouldHaveBasicEduObjectivesAndContentsCtrl.setValue(ignoredSubjectsList.length <= 0)
-    }
-
-    if (this.shouldHaveBasicEduObjectivesAndContents === false) {
-      this.hasBasicEduObjectivesCtrl.setValidators(null)
-      this.hasBasicEduObjectivesCtrl.updateValueAndValidity()
-
-      this.hasBasicEduContentsCtrl.setValidators(null)
-      this.hasBasicEduContentsCtrl.updateValueAndValidity()
-    }
-
-    if (this.upperSecondarySchoolSubjectsNew?.length) {
-      this.hasUpperSecondaryEduModulesCtrl.setValue(this.upperSecondarySchoolModulesNew?.length > 0)
-      this.hasUpperSecondaryEduObjectivesCtrl.setValue(
-        this.upperSecondarySchoolObjectivesNew?.length > 0
-      )
-      this.hasUpperSecondaryEduContentsCtrl.setValue(
-        this.upperSecondarySchoolContentsNew?.length > 0
-      )
-
-      const ignoredSubjectsList: AlignmentObjectExtended[] =
-        this.upperSecondarySchoolSubjectsNew.filter((subject: AlignmentObjectExtended) =>
-          ignored2019Subjects.includes(subject.key.toString())
+    combineLatest([this.uploadedFiles$, this.featureService.newMaterialForm$])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([uploadedFiles, enabled]): void => {
+        this.uploadedFiles = uploadedFiles
+        this.check = publishCheck(
+          {
+            ...this.savedData,
+            files: uploadedFiles,
+            pendingFiles: this.materialService.pendingFiles,
+            basicStudySubjects: this.basicStudySubjects,
+            basicStudyObjectives: this.basicStudyObjectives,
+            basicStudyContents: this.basicStudyContents,
+            upperSecondarySchoolSubjectsNew: this.upperSecondarySchoolSubjectsNew,
+            upperSecondarySchoolModulesNew: this.upperSecondarySchoolModulesNew,
+            upperSecondarySchoolObjectivesNew: this.upperSecondarySchoolObjectivesNew,
+            upperSecondarySchoolContentsNew: this.upperSecondarySchoolContentsNew
+          },
+          { newForm: enabled, legacyUpperSecondary: false }
         )
-
-      this.shouldHaveUppSecondaryEduObjectivesAndContentsCtrl.setValue(
-        ignoredSubjectsList.length <= 0
-      )
-    }
-
-    if (this.shouldHaveUppSecondaryEduObjectivesAndContents === false) {
-      this.hasUpperSecondaryEduModulesCtrl.setValidators(null)
-      this.hasUpperSecondaryEduModulesCtrl.updateValueAndValidity()
-
-      this.hasUpperSecondaryEduObjectivesCtrl.setValidators(null)
-      this.hasUpperSecondaryEduObjectivesCtrl.updateValueAndValidity()
-
-      this.hasUpperSecondaryEduContentsCtrl.setValidators(null)
-      this.hasUpperSecondaryEduContentsCtrl.updateValueAndValidity()
-    }
-  }
-
-  ngOnDestroy(): void {
-    this.subscriptionEducationalMaterialID.unsubscribe()
-    this.subscriptionLangChange.unsubscribe()
-    this.subscriptionUploadedFiles.unsubscribe()
+      })
   }
 
   setTitle(): void {
@@ -404,92 +333,8 @@ export class PreviewComponent implements OnInit, OnDestroy {
     )
   }
 
-  get hasName(): boolean {
-    return this.form.get('hasName').value
-  }
-
-  get hasMaterial(): boolean {
-    return this.form.get('hasMaterial').value
-  }
-
-  get hasAuthor(): boolean {
-    return this.form.get('hasAuthor').value
-  }
-
-  get hasKeyword(): boolean {
-    return this.form.get('hasKeyword').value
-  }
-
-  get hasLearningResourceType(): boolean {
-    return this.form.get('hasLearningResourceType').value
-  }
-
-  get hasEducationalLevel(): boolean {
-    return this.form.get('hasEducationalLevel').value
-  }
-
-  get shouldHaveBasicEduObjectivesAndContentsCtrl(): FormControl {
-    return this.form.get('shouldHaveBasicEduObjectivesAndContents') as FormControl
-  }
-
-  get shouldHaveBasicEduObjectivesAndContents(): boolean {
-    return this.shouldHaveBasicEduObjectivesAndContentsCtrl.value
-  }
-
-  get hasBasicEduObjectivesCtrl(): FormControl {
-    return this.form.get('hasBasicEduObjectives') as FormControl
-  }
-
-  get hasBasicEduObjectives(): boolean {
-    return this.hasBasicEduObjectivesCtrl.value
-  }
-
-  get hasBasicEduContentsCtrl(): FormControl {
-    return this.form.get('hasBasicEduContents') as FormControl
-  }
-
-  get hasBasicEduContents(): boolean {
-    return this.hasBasicEduContentsCtrl.value
-  }
-
-  get shouldHaveUppSecondaryEduObjectivesAndContentsCtrl(): FormControl {
-    return this.form.get('shouldHaveUppSecondaryEduObjectivesAndContents') as FormControl
-  }
-
-  get shouldHaveUppSecondaryEduObjectivesAndContents(): boolean {
-    return this.shouldHaveUppSecondaryEduObjectivesAndContentsCtrl.value
-  }
-
-  get hasUpperSecondaryEduModulesCtrl(): FormControl {
-    return this.form.get('hasUpperSecondaryEduModules') as FormControl
-  }
-
-  get hasUpperSecondaryEduModules(): boolean {
-    return this.hasUpperSecondaryEduModulesCtrl.value
-  }
-
-  get hasUpperSecondaryEduObjectivesCtrl(): FormControl {
-    return this.form.get('hasUpperSecondaryEduObjectives') as FormControl
-  }
-
-  get hasUpperSecondaryEduObjectives(): boolean {
-    return this.hasUpperSecondaryEduObjectivesCtrl.value
-  }
-
-  get hasUpperSecondaryEduContentsCtrl(): FormControl {
-    return this.form.get('hasUpperSecondaryEduContents') as FormControl
-  }
-
-  get hasUpperSecondaryEduContents(): boolean {
-    return this.hasUpperSecondaryEduContentsCtrl.value
-  }
-
-  get hasLicense(): boolean {
-    return this.form.get('hasLicense').value
-  }
-
   onSubmit(): void {
-    if (this.form.valid) {
+    if (this.check?.ok && this.form.valid) {
       this.canDeactivate = true
       this.saveError = ''
       // New material is always versioned

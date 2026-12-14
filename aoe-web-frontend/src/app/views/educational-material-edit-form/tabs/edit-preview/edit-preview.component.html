@@ -1,7 +1,7 @@
 @if (previewMaterial) {
   <h2>{{ "forms.educationalResource.preview.title" | translate }}</h2>
   <dl class="row g-0">
-    @if (hasName) {
+    @if (!check?.invalid.name) {
       @if (previewMaterial?.name?.fi) {
         <div appPreviewRow
           [title]="'forms.educationalResource.files.materialName.label.fi' | translate"
@@ -21,15 +21,13 @@
       <dt class="col-sm-3">{{ "forms.educationalResource.preview.required.name" | translate }}</dt>
       <dd class="col-sm-9">
         <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
-        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 1]">
-          {{ "forms.educationalResource.preview.addMissingDetail" | translate }}
-        </a>
+        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 1]">{{ "forms.educationalResource.preview.addMissingDetail" | translate }}</a>
       </dd>
     }
   </dl>
   <hr />
   <h3>{{ "forms.educationalResource.nav.files" | translate }}</h3>
-  @if (hasMaterial) {
+  @if (!check?.invalid.files) {
     <p>{{ "forms.educationalResource.preview.material-help" | translate }}</p>
     <table class="table">
       <thead>
@@ -106,7 +104,7 @@
   <hr />
   <h3>{{ "forms.educationalResource.nav.basicDetails" | translate }}</h3>
   <dl class="row g-0">
-    @if (hasAuthor) {
+    @if (!check?.invalid.authors) {
       @for (author of previewMaterial.authors; track author) {
         <dt class="col-sm-3">{{ "forms.educationalResource.basicDetails.author.inputs.author.label" | translate }}</dt>
         <dd class="col-sm-9">
@@ -125,12 +123,10 @@
       <dt class="col-sm-3">{{ "forms.educationalResource.preview.required.author" | translate }}</dt>
       <dd class="col-sm-9">
         <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
-        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 2]">
-          {{ "forms.educationalResource.preview.addMissingDetail" | translate }}
-        </a>
+        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 2]">{{ "forms.educationalResource.preview.addMissingDetail" | translate }}</a>
       </dd>
     }
-    @if (hasKeywords) {
+    @if (!check?.invalid.keywords) {
       <div appPreviewRow
         [title]="'forms.educationalResource.basicDetails.keywords.label' | translate"
         [items]="previewMaterial?.keywords"
@@ -139,12 +135,10 @@
       <dt class="col-sm-3">{{ "forms.educationalResource.preview.required.keywords" | translate }}</dt>
       <dd class="col-sm-9">
         <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
-        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 2]">
-          {{ "forms.educationalResource.preview.addMissingDetail" | translate }}
-        </a>
+        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 2]">{{ "forms.educationalResource.preview.addMissingDetail" | translate }}</a>
       </dd>
     }
-    @if (hasLearningResourceTypes) {
+    @if (!check?.invalid.learningResourceTypes) {
       <div appPreviewRow
         [title]="'forms.educationalResource.basicDetails.learningResourceTypes.label' | translate"
         [items]="previewMaterial?.learningResourceTypes"
@@ -153,9 +147,7 @@
       <dt class="col-sm-3">{{ "forms.educationalResource.preview.required.learningResourceTypes" | translate }}</dt>
       <dd class="col-sm-9">
         <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
-        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 2]">
-          {{ "forms.educationalResource.preview.addMissingDetail" | translate }}
-        </a>
+        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 2]">{{ "forms.educationalResource.preview.addMissingDetail" | translate }}</a>
       </dd>
     }
     @if (previewMaterial?.educationalRoles?.length > 0) {
@@ -187,11 +179,17 @@
         [item]="previewMaterial.description.sv"></div>
       }
     }
+    @if (check?.invalid.description) {
+      <div appPreviewRow
+        [title]="'forms.educationalResource.preview.required.description' | translate"
+        [required]="true"
+      [routerLinkOptions]="['/muokkaa-oppimateriaalia', materialId, 2]"></div>
+    }
   </dl>
   <hr />
   <h3>{{ "forms.educationalResource.nav.educationalDetails" | translate }}</h3>
   <dl class="row g-0">
-    @if (hasEducationalLevels) {
+    @if (!check?.invalid.educationalLevels) {
       <div appPreviewRow
         [title]="'forms.educationalResource.educationalDetails.educationalLevels.label' | translate"
         [items]="previewMaterial?.educationalLevels"
@@ -200,9 +198,7 @@
       <dt class="col-sm-3">{{ "forms.educationalResource.preview.required.educationalLevels" | translate }}</dt>
       <dd class="col-sm-9">
         <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
-        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">
-          {{ "forms.educationalResource.preview.addMissingDetail" | translate }}
-        </a>
+        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">{{ "forms.educationalResource.preview.addMissingDetail" | translate }}</a>
       </dd>
     }
     <!-- early childhood education -->
@@ -262,45 +258,37 @@
         [items]="previewMaterial.basicStudySubjects"
       property="targetName"></div>
     }
-    @if (shouldHaveBasicEduObjectivesAndContents || hasBasicEduObjectives) {
+    @if (check?.basicEduRequired || previewMaterial.basicStudyObjectives?.length > 0) {
       <dt class="col-sm-3">
         {{ "forms.educationalResource.educationalDetails.basicEducation.inputs.objectives.label" | translate }}
       </dt>
       <dd class="col-sm-9">
-        @if (hasBasicEduObjectives) {
-          @for (objective of previewMaterial.basicStudyObjectives; track objective; let isLast = $last) {
-            {{ objective.targetName }}
-            @if (!isLast) {
-              <br />
-            }
+        @for (objective of previewMaterial.basicStudyObjectives; track objective; let isLast = $last) {
+          {{ objective.targetName }}
+          @if (!isLast) {
+            <br />
           }
         }
-        @if (shouldHaveBasicEduObjectivesAndContents && !hasBasicEduObjectives) {
+        @if (check?.invalid.basicStudyObjectives) {
           <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
-          <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">
-            {{ "forms.educationalResource.preview.addMissingDetail" | translate }}
-          </a>
+          <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">{{ "forms.educationalResource.preview.addMissingDetail" | translate }}</a>
         }
       </dd>
     }
-    @if (shouldHaveBasicEduObjectivesAndContents || hasBasicEduContents) {
+    @if (check?.basicEduRequired || previewMaterial.basicStudyContents?.length > 0) {
       <dt class="col-sm-3">
         {{ "forms.educationalResource.educationalDetails.basicEducation.inputs.contents.label" | translate }}
       </dt>
       <dd class="col-sm-9">
-        @if (hasBasicEduContents) {
-          @for (content of previewMaterial.basicStudyContents; track content; let isLast = $last) {
-            {{ content.targetName }}
-            @if (!isLast) {
-              <br />
-            }
+        @for (content of previewMaterial.basicStudyContents; track content; let isLast = $last) {
+          {{ content.targetName }}
+          @if (!isLast) {
+            <br />
           }
         }
-        @if (shouldHaveBasicEduObjectivesAndContents && !hasBasicEduContents) {
+        @if (check?.invalid.basicStudyContents) {
           <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
-          <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">
-            {{ "forms.educationalResource.preview.addMissingDetail" | translate }}
-          </a>
+          <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">{{ "forms.educationalResource.preview.addMissingDetail" | translate }}</a>
         }
       </dd>
     }
@@ -377,50 +365,47 @@
         [items]="previewMaterial.upperSecondarySchoolSubjectsNew"
       property="targetName"></div>
     }
-    @if (previewMaterial?.upperSecondarySchoolModulesNew?.length > 0) {
+    @if (
+      previewMaterial?.upperSecondarySchoolModulesNew?.length > 0 ||
+      check?.invalid.upperSecondarySchoolModulesNew
+    ) {
       <div appPreviewRow
       [title]="
         'forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.inputs.new.modules.label'
           | translate
       "
         [items]="previewMaterial.upperSecondarySchoolModulesNew"
-      property="targetName"></div>
+        property="targetName"
+        [required]="check?.invalid.upperSecondarySchoolModulesNew"
+      [routerLinkOptions]="['/muokkaa-oppimateriaalia', materialId, 3]"></div>
     }
-    @if (shouldHaveUppSecondaryEduObjectivesAndContents || hasUpperSecondaryEduObjectives) {
+    @if (check?.upperSecondaryRequired || previewMaterial.upperSecondarySchoolObjectivesNew?.length > 0) {
       <dt class="col-sm-3">
         {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.inputs.new.objectives.label" |
         translate }}
       </dt>
       <dd class="col-sm-9">
-        @if (hasUpperSecondaryEduObjectives) {
-          @for (objective of previewMaterial.upperSecondarySchoolObjectivesNew; track objective; let isLast = $last) {
-            {{ objective.targetName }}{{ isLast ? "" : ", " }}
-          }
+        @for (objective of previewMaterial.upperSecondarySchoolObjectivesNew; track objective; let isLast = $last) {
+          {{ objective.targetName }}{{ isLast ? "" : ", " }}
         }
-        @if (shouldHaveUppSecondaryEduObjectivesAndContents && !hasUpperSecondaryEduObjectives) {
+        @if (check?.invalid.upperSecondarySchoolObjectivesNew) {
           <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
-          <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">
-            {{ "forms.educationalResource.preview.addMissingDetail" | translate }}
-          </a>
+          <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">{{ "forms.educationalResource.preview.addMissingDetail" | translate }}</a>
         }
       </dd>
     }
-    @if (shouldHaveUppSecondaryEduObjectivesAndContents || hasUpperSecondaryEduContents) {
+    @if (check?.upperSecondaryRequired || previewMaterial.upperSecondarySchoolContentsNew?.length > 0) {
       <dt class="col-sm-3">
         {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.inputs.new.contents.label" |
         translate }}
       </dt>
       <dd class="col-sm-9">
-        @if (hasUpperSecondaryEduContents) {
-          @for (content of previewMaterial.upperSecondarySchoolContentsNew; track content; let isLast = $last) {
-            {{ content.targetName }}{{ isLast ? "" : ", " }}
-          }
+        @for (content of previewMaterial.upperSecondarySchoolContentsNew; track content; let isLast = $last) {
+          {{ content.targetName }}{{ isLast ? "" : ", " }}
         }
-        @if (shouldHaveUppSecondaryEduObjectivesAndContents && !hasUpperSecondaryEduContents) {
+        @if (check?.invalid.upperSecondarySchoolContentsNew) {
           <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
-          <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">
-            {{ "forms.educationalResource.preview.addMissingDetail" | translate }}
-          </a>
+          <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 3]">{{ "forms.educationalResource.preview.addMissingDetail" | translate }}</a>
         }
       </dd>
     }
@@ -614,7 +599,7 @@
     <div appPreviewRow
       [title]="'forms.educationalResource.license.title' | translate"
       [item]="previewMaterial?.license"
-      [required]="!hasLicense"
+      [required]="check?.invalid.license"
     [routerLinkOptions]="['/muokkaa-oppimateriaalia', materialId, 5]"></div>
   </dl>
   <hr />
@@ -672,7 +657,7 @@
         <button type="button" class="btn btn-cancel" (click)="abort()">{{ "forms.common.abort" | translate }}</button>
       </div>
       <div class="col-auto">
-        <button type="submit" class="btn btn-blue" [disabled]="form.invalid">
+        <button type="submit" class="btn btn-blue" [disabled]="!check?.ok || form.invalid">
           {{ "forms.common.save" | translate }}
         </button>
       </div>

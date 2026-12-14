@@ -4,8 +4,11 @@ import {
   Input,
   OnInit,
   Output,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
+  DestroyRef,
+  inject
 } from '@angular/core'
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms'
 import { Router, RouterLink } from '@angular/router'
 import { Title } from '@angular/platform-browser'
@@ -18,8 +21,9 @@ import {
   EducationalMaterialPut,
   Material
 } from '@models/educational-material-put'
-import { ignoredSubjects } from '@constants/ignored-subjects'
+import { PublishCheck, publishCheck } from '@shared/publish-check'
 import { MaterialService } from '@services/material.service'
+import { FeatureService } from '@services/feature.service'
 import { PreviewRowComponent } from '../../../../components/preview-row/preview-row.component'
 import { FocusRemoverDirective } from '../../../../directives/focus-remover.directive'
 import { DatePipe } from '@angular/common'
@@ -44,6 +48,7 @@ export class EditPreviewComponent implements OnInit {
   @Input() tabId: number
   @Input() materialId: number
   form: FormGroup
+  check: PublishCheck
   lang: string
   submitted = false
   canDeactivate = false
@@ -51,57 +56,37 @@ export class EditPreviewComponent implements OnInit {
   @Output() abortEdit = new EventEmitter()
   typicalAgeRange: string
   saveError = ''
+  private destroyRef = inject(DestroyRef)
 
   constructor(
     private fb: FormBuilder,
     private translate: TranslateService,
     private materialService: MaterialService,
     private router: Router,
-    private titleService: Title
+    private titleService: Title,
+    private featureService: FeatureService
   ) {}
 
   ngOnInit(): void {
     this.setTitle()
 
-    this.form = this.fb.group({
-      hasName: this.fb.control(false, [Validators.requiredTrue]),
-      hasMaterial: this.fb.control(false, [Validators.requiredTrue]),
-      hasAuthor: this.fb.control(false, [Validators.requiredTrue]),
-      hasKeywords: this.fb.control(false, [Validators.requiredTrue]),
-      hasLearningResourceTypes: this.fb.control(false, [Validators.requiredTrue]),
-      hasEducationalLevels: this.fb.control(false, [Validators.requiredTrue]),
-      shouldHaveBasicEduObjectivesAndContents: this.fb.control(false),
-      hasBasicEduObjectives: this.fb.control(false, [Validators.requiredTrue]),
-      hasBasicEduContents: this.fb.control(false, [Validators.requiredTrue]),
-      shouldHaveUppSecondaryEduObjectivesAndContents: this.fb.control(false),
-      hasUpperSecondaryEduObjectives: this.fb.control(false, [Validators.requiredTrue]),
-      hasUpperSecondaryEduContents: this.fb.control(false, [Validators.requiredTrue]),
-      hasLicense: this.fb.control(false, [Validators.requiredTrue]),
-      confirm: this.fb.control(false, [Validators.requiredTrue])
-    })
+    this.form = this.fb.group({ confirm: this.fb.control(false, [Validators.requiredTrue]) })
     this.lang = this.translate.getCurrentLang()
-    this.translate.onLangChange.subscribe((event: LangChangeEvent) => {
-      this.lang = event.lang
-      this.setTitle()
-    })
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event: LangChangeEvent) => {
+        this.lang = event.lang
+        this.setTitle()
+      })
     this.previewMaterial = this.materialService.getEducationalMaterialEditForm()
-    if (
-      this.previewMaterial?.name?.fi ||
-      this.previewMaterial?.name?.sv ||
-      this.previewMaterial?.name?.en
-    ) {
-      this.form.get('hasName').setValue(true)
-    }
-    this.form.get('hasMaterial').setValue(this.previewMaterial?.fileDetails?.length > 0)
-    this.form.get('hasAuthor').setValue(this.previewMaterial?.authors?.length > 0)
-    this.form.get('hasKeywords').setValue(this.previewMaterial?.keywords?.length > 0)
-    this.form
-      .get('hasLearningResourceTypes')
-      .setValue(this.previewMaterial?.learningResourceTypes?.length > 0)
-    this.form
-      .get('hasEducationalLevels')
-      .setValue(this.previewMaterial?.educationalLevels?.length > 0)
-    this.form.get('hasLicense').setValue(this.previewMaterial?.license?.length > 0)
+    this.featureService.newMaterialForm$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((enabled) => {
+        this.check = publishCheck(
+          { ...this.previewMaterial, files: this.previewMaterial.fileDetails },
+          { newForm: enabled, legacyUpperSecondary: !enabled }
+        )
+      })
     if (
       this.previewMaterial?.typicalAgeRange?.typicalAgeRangeMin ||
       this.previewMaterial?.typicalAgeRange?.typicalAgeRangeMax
@@ -109,47 +94,6 @@ export class EditPreviewComponent implements OnInit {
       this.typicalAgeRange = `${this.previewMaterial?.typicalAgeRange?.typicalAgeRangeMin ?? ''} - ${
         this.previewMaterial?.typicalAgeRange?.typicalAgeRangeMax ?? ''
       }`
-    }
-    if (this.previewMaterial.basicStudySubjects?.length > 0) {
-      this.form
-        .get('hasBasicEduObjectives')
-        .setValue(this.previewMaterial.basicStudyObjectives?.length > 0)
-      this.form
-        .get('hasBasicEduContents')
-        .setValue(this.previewMaterial.basicStudyContents?.length > 0)
-      const ignoredSubjectsList = this.previewMaterial.basicStudySubjects.filter(
-        (subject: AlignmentObjectExtended) => ignoredSubjects.includes(subject.key.toString())
-      )
-      this.form
-        .get('shouldHaveBasicEduObjectivesAndContents')
-        .setValue(ignoredSubjectsList.length <= 0)
-    }
-
-    if (this.shouldHaveBasicEduObjectivesAndContents === false) {
-      this.form.get('hasBasicEduObjectives').setValidators(null)
-      this.form.get('hasBasicEduObjectives').updateValueAndValidity()
-      this.form.get('hasBasicEduContents').setValidators(null)
-      this.form.get('hasBasicEduContents').updateValueAndValidity()
-    }
-
-    if (
-      this.previewMaterial.upperSecondarySchoolSubjectsNew?.length > 0 &&
-      this.previewMaterial.upperSecondarySchoolModulesNew?.length > 0
-    ) {
-      this.form.get('shouldHaveUppSecondaryEduObjectivesAndContents').setValue(true)
-      this.form
-        .get('hasUpperSecondaryEduObjectives')
-        .setValue(this.previewMaterial.upperSecondarySchoolObjectivesNew?.length > 0)
-      this.form
-        .get('hasUpperSecondaryEduContents')
-        .setValue(this.previewMaterial.upperSecondarySchoolContentsNew?.length > 0)
-    }
-
-    if (this.shouldHaveUppSecondaryEduObjectivesAndContents === false) {
-      this.form.get('hasUpperSecondaryEduObjectives').setValidators(null)
-      this.form.get('hasUpperSecondaryEduObjectives').updateValueAndValidity()
-      this.form.get('hasUpperSecondaryEduContents').setValidators(null)
-      this.form.get('hasUpperSecondaryEduContents').updateValueAndValidity()
     }
   }
 
@@ -171,58 +115,6 @@ export class EditPreviewComponent implements OnInit {
     moveItemInArray(this.previewMaterial.fileDetails, event.previousIndex, event.currentIndex)
   }
 
-  get hasName(): boolean {
-    return this.form.get('hasName').value
-  }
-
-  get hasMaterial(): boolean {
-    return this.form.get('hasMaterial').value
-  }
-
-  get hasAuthor(): boolean {
-    return this.form.get('hasAuthor').value
-  }
-
-  get hasKeywords(): boolean {
-    return this.form.get('hasKeywords').value
-  }
-
-  get hasLearningResourceTypes(): boolean {
-    return this.form.get('hasLearningResourceTypes').value
-  }
-
-  get hasEducationalLevels(): boolean {
-    return this.form.get('hasEducationalLevels').value
-  }
-
-  get shouldHaveBasicEduObjectivesAndContents(): boolean {
-    return this.form.get('shouldHaveBasicEduObjectivesAndContents').value
-  }
-
-  get hasBasicEduObjectives(): boolean {
-    return this.form.get('hasBasicEduObjectives').value
-  }
-
-  get hasBasicEduContents(): boolean {
-    return this.form.get('hasBasicEduContents').value
-  }
-
-  get shouldHaveUppSecondaryEduObjectivesAndContents(): boolean {
-    return this.form.get('shouldHaveUppSecondaryEduObjectivesAndContents').value
-  }
-
-  get hasUpperSecondaryEduObjectives(): boolean {
-    return this.form.get('hasUpperSecondaryEduObjectives').value
-  }
-
-  get hasUpperSecondaryEduContents(): boolean {
-    return this.form.get('hasUpperSecondaryEduContents').value
-  }
-
-  get hasLicense(): boolean {
-    return this.form.get('hasLicense').value
-  }
-
   /**
    * Runs on submit. If form is valid and dirty, changed material is saved on sessionStorage.
    * If form is valid, redirects user to the next tab.
@@ -230,7 +122,7 @@ export class EditPreviewComponent implements OnInit {
   onSubmit(): void {
     this.submitted = true
 
-    if (this.form.valid) {
+    if (this.check?.ok && this.form.valid) {
       this.canDeactivate = true
       this.saveError = ''
       // The request body is assembled by deleting fields as they are consumed. previewMaterial

@@ -16,7 +16,10 @@ export const MateriaaliFormi = (
     // The preview falls back to this prompt when the wizard has lost its files.
     missingFilesPrompt: page.getByRole('link', {
       name: 'Lisää vähintään yksi tiedosto tai linkki'
-    })
+    }),
+    notUploadedPrompt: page.getByRole('link', { name: 'Osa tiedostoista on vielä lataamatta' }),
+    tiedostotTab: page.getByRole('link', { name: 'Tiedostot', exact: true }),
+    esikatseluTab: page.getByRole('link', { name: 'Esikatselu ja tallennus' })
   }
 
   const selectFromNgSelect = async (selector: string, ...names: string[]) => {
@@ -115,6 +118,10 @@ export const MateriaaliFormi = (
       // timeout to spare, which a material carrying many or large files loses.
       await page.waitForURL(/\/2$/, { timeout: 120_000 })
       return perustiedot
+    },
+    siirryEsikatseluValilehdelle: async () => {
+      await locators.esikatseluTab.click()
+      return esikatseluJaTallennus
     },
     siirryEsikatseluun: async () => {
       while (await locators.seuraava.isVisible()) {
@@ -310,6 +317,17 @@ export const MateriaaliFormi = (
     edellinen: async () => {
       await locators.edellinen.click()
       return hyodynnetytMateriaalit
+    },
+    siirryTiedostoValilehdelle: async () => {
+      await locators.tiedostotTab.click()
+      return tiedostot
+    },
+    // Picked files that were never uploaded block saving until the user uploads them.
+    palaaLataamattomiinTiedostoihin: async () => {
+      await page.getByText('Vakuutan että').click()
+      await expect(locators.tallenna).toBeDisabled()
+      await locators.notUploadedPrompt.click()
+      return tiedostot
     }
   }
 

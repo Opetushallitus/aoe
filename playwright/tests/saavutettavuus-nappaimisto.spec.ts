@@ -82,6 +82,7 @@ test.describe('a11y keyboard @ desktop', () => {
     await page.keyboard.type('PDF')
     await page.getByRole('option', { name: 'PDF' }).first().click() // KNOWN_GAPS['wizard-keyword-select']
     await selectNgSelectByKeyboard(page, controls.learningResourceTypesSelect, 'teksti')
+    await page.getByRole('textbox', { name: 'Kuvaus' }).fill('Testimateriaalin kuvaus')
     await advanceStepByKeyboard(page)
 
     // Step 3 (koulutustiedot): education level via ng-select keyboard.
@@ -172,6 +173,7 @@ test.describe('a11y keyboard @ desktop', () => {
     await perustiedot.lisaaHenkilo()
     await perustiedot.lisaaAsiasana()
     await perustiedot.lisaaOppimateriaalinTyyppi()
+    await perustiedot.taytaKuvaus('Testimateriaalin kuvaus')
     const koulutustiedot = await perustiedot.seuraava()
     await koulutustiedot.valitseKoulutusasteet('korkeakoulutus')
     const tarkemmat = await koulutustiedot.seuraava()
@@ -324,6 +326,7 @@ test.describe('a11y keyboard @ desktop', () => {
     await perustiedot.lisaaHenkilo()
     await perustiedot.lisaaAsiasana()
     await perustiedot.lisaaOppimateriaalinTyyppi()
+    await perustiedot.taytaKuvaus('Testimateriaalin kuvaus')
     const koulutustiedot = await perustiedot.seuraava()
     await koulutustiedot.valitseKoulutusasteet('korkeakoulutus')
     await koulutustiedot.seuraava() // now on tarkemmat (has #expires)

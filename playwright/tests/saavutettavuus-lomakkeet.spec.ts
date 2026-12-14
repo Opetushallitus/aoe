@@ -41,6 +41,7 @@ test.describe('a11y forms @ desktop', () => {
           await perustiedot.lisaaHenkilo()
           await perustiedot.lisaaAsiasana()
           await perustiedot.lisaaOppimateriaalinTyyppi()
+          await perustiedot.taytaKuvaus('Testimateriaalin kuvaus')
         },
         next: async () => {
           koulutustiedot = await perustiedot.seuraava()

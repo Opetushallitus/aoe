@@ -30,6 +30,7 @@ test('samaa arvoa ei voi lisätä vapaatekstikenttään kahta kertaa', async ({ 
   await perustiedot.lisaaHenkilo()
   await perustiedot.lisaaAsiasana()
   await perustiedot.lisaaOppimateriaalinTyyppi()
+  await perustiedot.taytaKuvaus('Testimateriaalin kuvaus')
   const koulutustiedot = await perustiedot.seuraava()
 
   // Selecting this level reveals the self-motivated education subjects field,
