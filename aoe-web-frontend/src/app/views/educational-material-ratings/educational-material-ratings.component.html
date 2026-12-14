@@ -5,7 +5,7 @@
     <h1>{{ "demo.educationalMaterial.reviews.title" | translate }}</h1>
 
     @if (ratings) {
-      <h2>{{ ratings.name[lang] }}</h2>
+      <h2>{{ ratings.name | langText: lang }}</h2>
       @if (ratings?.ratings?.length > 0) {
         <div class="averages">
           <div class="row">

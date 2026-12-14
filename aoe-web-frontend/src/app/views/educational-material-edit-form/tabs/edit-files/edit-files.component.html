@@ -9,7 +9,7 @@
             type="text"
             class="form-control"
             id="name"
-            [formControlName]="lang"
+            [formControl]="nameCtrl"
             [ngClass]="{ 'is-invalid': nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted) }" />
           @if (nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted)) {
             <div class="invalid-feedback">
@@ -270,7 +270,7 @@
                   type="text"
                   class="form-control"
                   id="{{ 'displayName' + i }}"
-                  [formControlName]="lang"
+                  [formControl]="$any(material.get('displayName.' + lang))"
               [ngClass]="{
                 'is-invalid':
                 materialDetailsArray.at(i).get('displayName.' + lang).invalid &&
@@ -676,7 +676,7 @@
                   type="text"
                   class="form-control"
                   id="{{ 'newMaterialDisplayName' + i }}"
-                  [formControlName]="lang"
+                  [formControl]="$any(material.get('displayName.' + lang))"
                 [ngClass]="{
                   'is-invalid':
                     materialDetailsArray.at(i).get('displayName.' + lang).invalid &&

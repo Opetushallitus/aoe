@@ -1,3 +1,4 @@
+import { LangTextPipe, langTextOfRows } from '../../pipes/lang-text.pipe'
 import { Component, OnDestroy, OnInit, Type, ChangeDetectionStrategy } from '@angular/core'
 import { ActivatedRoute, ParamMap, RouterLink, RouterLinkActive } from '@angular/router'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
@@ -41,6 +42,7 @@ import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-butto
   styleUrls: ['./educational-material-view.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    LangTextPipe,
     ArchivedMaterialComponent,
     AlertComponent,
     FocusRemoverDirective,
@@ -266,31 +268,17 @@ export class EducationalMaterialViewComponent implements OnInit, OnDestroy {
   }
 
   updateMaterialName(): void {
-    if (this.educationalMaterial.name.find((n) => n.language === this.lang).materialname !== '') {
-      this.materialName = this.educationalMaterial.name.find(
-        (n) => n.language === this.lang
-      ).materialname
-    } else {
-      this.materialName = this.educationalMaterial.name.find(
-        (n) => n.language === 'fi'
-      ).materialname
-    }
+    this.materialName = langTextOfRows(this.educationalMaterial.name, 'materialname', this.lang)
 
     this.setTitle()
   }
 
   updateDescription(): void {
-    if (
-      this.educationalMaterial.description.find((d) => d.language === this.lang).description !== ''
-    ) {
-      this.description = this.educationalMaterial.description.find(
-        (d) => d.language === this.lang
-      ).description
-    } else {
-      this.description = this.educationalMaterial.description.find(
-        (d) => d.language === 'fi'
-      ).description
-    }
+    this.description = langTextOfRows(
+      this.educationalMaterial.description,
+      'description',
+      this.lang
+    )
   }
 
   openReviewModal(event: Event): void {

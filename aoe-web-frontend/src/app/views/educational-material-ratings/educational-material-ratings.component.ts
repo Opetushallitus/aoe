@@ -1,3 +1,4 @@
+import { LangTextPipe } from '../../pipes/lang-text.pipe'
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core'
 import { Subscription } from 'rxjs'
 import { Ratings } from '@models/backend/ratings'
@@ -13,7 +14,7 @@ import { DatePipe } from '@angular/common'
   templateUrl: './educational-material-ratings.component.html',
   styleUrls: ['./educational-material-ratings.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FocusRemoverDirective, RouterLink, DatePipe, TranslatePipe]
+  imports: [LangTextPipe, FocusRemoverDirective, RouterLink, DatePipe, TranslatePipe]
 })
 export class EducationalMaterialRatingsComponent implements OnInit, OnDestroy {
   materialId: number | string

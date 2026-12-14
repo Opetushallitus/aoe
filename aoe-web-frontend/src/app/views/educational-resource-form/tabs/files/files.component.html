@@ -9,7 +9,7 @@
           type="text"
           class="form-control"
           id="name"
-          [formControlName]="lang"
+          [formControl]="name"
           [attr.aria-invalid]="name.invalid && (name.dirty || name.touched || submitted)"
           [attr.aria-describedby]="
             name.invalid && (name.dirty || name.touched || submitted) ? 'name-error' : null
@@ -234,7 +234,7 @@
               type="text"
               class="form-control"
               id="{{ 'displayName' + i }}"
-              [formControlName]="lang"
+              [formControl]="$any(files.at(i).get('displayName.' + lang))"
               [ngClass]="{
                 'is-invalid':
                   files.at(i).get('displayName.' + lang).invalid &&

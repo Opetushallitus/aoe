@@ -67,20 +67,10 @@
                   [id]="'fileSelector-' + material.id"
                   role="tab"
                   (click)="setPreviewMaterial(material)">
-                  {{ material.displayName[lang] }}
+                  {{ material.displayName | langText: lang }}
                 </button>
               }
             </div>
-            <!--
-            <ng-container *ngFor="let material of materials">
-              <button
-                type="button"
-                class="btn btn-file text-dark"
-                [ngClass]="material === previewMaterial ? 'active' : ''"
-                (click)="setPreviewMaterial(material)">
-                {{ material.displayName[lang] }}
-              </button>
-            </ng-container>-->
           </div>
         }
       </div>

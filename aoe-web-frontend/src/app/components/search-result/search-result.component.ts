@@ -1,3 +1,4 @@
+import { langTextOfRows } from '../../pipes/lang-text.pipe'
 import {
   Component,
   EventEmitter,
@@ -53,18 +54,8 @@ export class SearchResultComponent implements OnInit {
   }
 
   changeTranslationString(): void {
-    const name = this.result.materialName.find((n) => n.language === this.lang).materialname
-
-    if (name !== '') {
-      this.materialName = name
-    } else {
-      this.materialName = this.result.materialName.find((n) => n.materialname !== '').materialname
-    }
-    const description = this.result.description.find((d) => d.language === this.lang).description
-
-    if (description !== '') {
-      this.description = description
-    }
+    this.materialName = langTextOfRows(this.result.materialName, 'materialname', this.lang)
+    this.description = langTextOfRows(this.result.description, 'description', this.lang)
   }
 
   filterSearch(key: string, value: string): void {

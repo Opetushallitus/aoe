@@ -1,3 +1,4 @@
+import { LangTextPipe } from '../../pipes/lang-text.pipe'
 import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 
@@ -15,7 +16,14 @@ import { TruncatePipe } from '../../pipes/truncate.pipe'
   templateUrl: './educational-material-card.component.html',
   styleUrls: ['./educational-material-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FocusRemoverDirective, RouterLink, TaglistComponent, TranslatePipe, TruncatePipe]
+  imports: [
+    LangTextPipe,
+    FocusRemoverDirective,
+    RouterLink,
+    TaglistComponent,
+    TranslatePipe,
+    TruncatePipe
+  ]
 })
 export class EducationalMaterialCardComponent implements OnInit {
   @Input() educationalMaterial: EducationalMaterialCard

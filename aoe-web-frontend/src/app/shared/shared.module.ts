@@ -23,6 +23,9 @@ export class SharedModule {}
 export const textInputRe: RegExp =
   /[^\wåäöáđšâõǩǥčŋŧžʒǯǧʼ\u0308\u030a\s.\-!'´`@#£€$%&()=?,:\u2012\u2013\u2014\u2015*\u2032\u2033\u2035\u2036\u301d\u301e\u02b9\u02ba\u2018\u2019\u201c\u201d\uff02\u00E8\u00E9\u00C8\u00C9]/i
 
+export const fileDisplayName = (fileName: string): string =>
+  fileName.replace(/\.[^/.]+$/, '').replace(new RegExp(textInputRe, 'gi'), '')
+
 /**
  * Regular expression for validating descriptions.
  */

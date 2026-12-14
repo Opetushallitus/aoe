@@ -298,7 +298,7 @@
               class="form-control"
               id="description"
               rows="10"
-              [formControlName]="lang"
+              [formControl]="$any(descriptionCtrl.get(lang))"
               [ngClass]="{
                 'is-invalid':
                   descriptionCtrl.get(lang).invalid &&

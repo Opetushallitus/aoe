@@ -21,7 +21,7 @@
           <div class="col-md-6 col-lg-4 mb-3">
             <div class="card-educational-material unpublished">
               @if (material.name) {
-                <h3>{{ material.name[lang] }}</h3>
+                <h3>{{ material.name | langText: lang }}</h3>
               } @else {
                 <h3>{{ "userMaterials.unpublished.unnamed" | translate }} #{{ material.id }}</h3>
               }

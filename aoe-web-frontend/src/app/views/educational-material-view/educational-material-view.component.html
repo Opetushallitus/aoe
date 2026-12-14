@@ -59,7 +59,7 @@
                               class="dropdown-item"
                               [href]="material.downloadUrl"
                               download>
-                              {{ material.displayName[lang] }}
+                              {{ material.displayName | langText: lang }}
                             </a>
                           }
                         }
@@ -278,7 +278,7 @@
                                 [id]="'fileSelector-' + material.id"
                                 role="tab"
                                 (click)="setPreviewMaterial(material)">
-                                {{ material.displayName[lang] }}
+                                {{ material.displayName | langText: lang }}
                               </button>
                             }
                           </div>

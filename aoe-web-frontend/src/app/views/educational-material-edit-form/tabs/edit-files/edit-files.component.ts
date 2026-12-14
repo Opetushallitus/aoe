@@ -23,7 +23,11 @@ import { Title } from '@angular/platform-browser'
 import { Subscription } from 'rxjs'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal'
-import { textInputRe, textInputValidator, validateFilename } from '../../../../shared/shared.module'
+import {
+  fileDisplayName,
+  textInputValidator,
+  validateFilename
+} from '../../../../shared/shared.module'
 import { MaterialService } from '@services/material.service'
 import { KoodistoService } from '@services/koodisto.service'
 import { AuthService } from '@services/auth.service'
@@ -412,7 +416,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
         this.videoFiles = this.videoFiles.filter((video: number) => video !== i)
       }
       this.materialDetailsArray.at(i).get('newFile').setValue(file)
-      const fileName = file.name.replace(/\.[^/.]+$/, '').replace(textInputRe, '')
+      const fileName = fileDisplayName(file.name)
       this.materialDetailsArray.at(i).get(`displayName.${this.lang}`).setValue(fileName)
       this.form.markAsDirty()
     }
@@ -476,6 +480,11 @@ export class EditFilesComponent implements OnInit, OnDestroy {
         textInputValidator()
       ])
       displayNameCtrl.updateValueAndValidity()
+      this.otherLangs.forEach((lang: string): void => {
+        const other = material.get(`displayName.${lang}`)
+        other.removeValidators(Validators.required)
+        other.updateValueAndValidity()
+      })
       priorityCtrl.setValue(i)
     })
   }

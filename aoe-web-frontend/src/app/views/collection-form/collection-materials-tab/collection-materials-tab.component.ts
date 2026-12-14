@@ -1,3 +1,4 @@
+import { LangTextPipe } from '../../../pipes/lang-text.pipe'
 import {
   Component,
   EventEmitter,
@@ -35,6 +36,7 @@ import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-butto
   styleUrls: ['./collection-materials-tab.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    LangTextPipe,
     ReactiveFormsModule,
     AlertComponent,
     CdkDropList,

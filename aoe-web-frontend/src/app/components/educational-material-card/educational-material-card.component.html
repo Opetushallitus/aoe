@@ -9,10 +9,10 @@
       </div>
 
       <div class="col-12 col-sm-8 col-md-12 col-lg-7 px-sm-3">
-        <h3>{{ educationalMaterial.name[lang] }}</h3>
+        <h3>{{ educationalMaterial.name | langText: lang }}</h3>
 
         @if (educationalMaterial.description) {
-          <p>{{ educationalMaterial.description[lang] | truncate: [75] }}</p>
+          <p>{{ educationalMaterial.description | langText: lang | truncate: [75] }}</p>
         }
 
         <ul class="list-unstyled authors">

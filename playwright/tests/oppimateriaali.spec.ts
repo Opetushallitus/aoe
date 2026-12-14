@@ -49,7 +49,10 @@ test('käyttäjä voi lisätä ja muokata oppimateriaalia', async ({ page }) => 
     const muokkausForm = muokkaaMateriaalia.form
     await muokkausForm.oppimateriaalinNimi(materiaaliNimiMuutettu)
     const esikatseluJaTallennut = await muokkausForm.siirryEsikatseluun()
-    await esikatseluJaTallennut.tallenna(materiaaliNimiMuutettu)
+    const muokattu = await esikatseluJaTallennut.tallenna(materiaaliNimiMuutettu)
+
+    await Etusivu(page).header.sv.click()
+    await muokattu.expectHeading(materiaaliNimiMuutettu)
   } finally {
     fs.rmSync(bigPdf, { force: true })
   }

@@ -6,6 +6,7 @@ export const Header = (page: Page) => {
   const locators = {
     kirjaudu: page.getByRole('button', { name: ' Kirjaudu sisään ' }),
     fi: page.getByRole('button', { name: 'Suomi: Vaihda kieli suomeksi' }),
+    sv: page.getByRole('button', { name: 'Svenska: Byt språk till svenska' }),
     navToggler: page.locator('button.navbar-toggler'),
     navCollapseShown: page.locator('.navbar-collapse.show'),
     omatMateriaalitLink: page.getByRole('link', {

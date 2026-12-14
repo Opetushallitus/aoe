@@ -18,7 +18,7 @@
                     <h3>
                       <i class="fa fa-bars fa-fw me-2" aria-hidden="true"></i>
                       <span class="me-2">{{ i + 1 }}</span>
-                      {{ materials.get(materialOrHeading.get("id").value).name[lang] }}
+                      {{ materials.get(materialOrHeading.get("id").value).name | langText: lang }}
                     </h3>
                   </div>
                   <div class="col-auto">
@@ -39,9 +39,9 @@
                   </div>
                   <!--thumbnail-->
                   <div class="col-9 col-md-6">
-                    @if (materials.get(materialOrHeading.get('id').value).description[lang]) {
+                    @if (materials.get(materialOrHeading.get('id').value).description | langText: lang) {
                       <p>
-                        {{ materials.get(materialOrHeading.get("id").value).description[lang] }}
+                        {{ materials.get(materialOrHeading.get("id").value).description | langText: lang }}
                       </p>
                     }
                     <ul class="list-unstyled">

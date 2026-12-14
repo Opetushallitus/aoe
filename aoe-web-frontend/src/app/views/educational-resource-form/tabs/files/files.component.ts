@@ -23,7 +23,7 @@ import { forkJoin, Observable, Subscription } from 'rxjs'
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { storageKeys } from '@constants/storage-keys'
-import { textInputRe, textInputValidator, validateFilename } from '@shared/shared.module'
+import { fileDisplayName, textInputValidator, validateFilename } from '@shared/shared.module'
 import { KoodistoService } from '@services/koodisto.service'
 import { MaterialService } from '@services/material.service'
 import { AuthService } from '@services/auth.service'
@@ -304,10 +304,7 @@ export class FilesComponent implements OnInit, OnDestroy {
         this.videoFiles = this.videoFiles.filter((v: number): boolean => v !== i)
       }
       fileControl.setValue(file)
-      const fileName: string = file.name.replace(/\.[^/.]+$/, '').replace(textInputRe, '')
-      this.files.at(i).get(`displayName.fi`).setValue(fileName)
-      this.files.at(i).get(`displayName.en`).setValue(fileName)
-      this.files.at(i).get(`displayName.sv`).setValue(fileName)
+      this.files.at(i).get(`displayName.${this.lang}`).setValue(fileDisplayName(file.name))
     }
   }
 
@@ -364,6 +361,11 @@ export class FilesComponent implements OnInit, OnDestroy {
         textInputValidator()
       ])
       displayName.updateValueAndValidity()
+      this.otherLangs.forEach((lang: string): void => {
+        const other = ctrl.get(`displayName.${lang}`)
+        other.removeValidators(Validators.required)
+        other.updateValueAndValidity()
+      })
     })
   }
 

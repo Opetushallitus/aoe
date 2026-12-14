@@ -1,3 +1,4 @@
+import { LangTextPipe } from '../../pipes/lang-text.pipe'
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core'
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router'
 import { Subscription } from 'rxjs'
@@ -23,6 +24,7 @@ import { MaterialLanguagePipe } from '../../pipes/material-language.pipe'
   styleUrls: ['./collection-view.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    LangTextPipe,
     FocusRemoverDirective,
     RouterLink,
     TaglistComponent,

@@ -382,7 +382,7 @@
             <th scope="row">{{ i + 1 }}</th>
             <td>
               @if (materialOrHeading.id) {
-                {{ materials.get(materialOrHeading.id).name[lang] }}
+                {{ materials.get(materialOrHeading.id).name | langText: lang }}
               } @else {
                 <p class="fw-bold">{{ materialOrHeading.heading }}</p>
                 @if (materialOrHeading.description) {

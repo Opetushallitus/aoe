@@ -1,3 +1,4 @@
+import { LangTextPipe } from '../../../pipes/lang-text.pipe'
 import {
   Component,
   EventEmitter,
@@ -26,7 +27,7 @@ import { FocusRemoverDirective } from '../../../directives/focus-remover.directi
   templateUrl: './collection-preview-tab.component.html',
   styleUrls: ['./collection-preview-tab.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FocusRemoverDirective, RouterLink, ReactiveFormsModule, TranslatePipe]
+  imports: [LangTextPipe, FocusRemoverDirective, RouterLink, ReactiveFormsModule, TranslatePipe]
 })
 export class CollectionPreviewTabComponent implements OnInit {
   @Input() collection: CollectionForm

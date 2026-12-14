@@ -1,3 +1,4 @@
+import { LangTextPipe } from '../../pipes/lang-text.pipe'
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core'
 
 import { AuthService } from '@services/auth.service'
@@ -20,6 +21,7 @@ import { DatePipe } from '@angular/common'
   styleUrls: ['./user-materials-view.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    LangTextPipe,
     FocusRemoverDirective,
     RouterLink,
     AlertComponent,

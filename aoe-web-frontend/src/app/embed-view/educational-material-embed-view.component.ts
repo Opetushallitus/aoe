@@ -1,3 +1,4 @@
+import { LangTextPipe, langTextOfRows } from '../pipes/lang-text.pipe'
 import {
   Component,
   Inject,
@@ -30,6 +31,7 @@ import { MaterialLanguagePipe } from '../pipes/material-language.pipe'
   styleUrls: ['./educational-material-embed-view.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    LangTextPipe,
     NgClass,
     AlertComponent,
     EducationalMaterialPreviewComponent,
@@ -170,15 +172,7 @@ export class EducationalMaterialEmbedViewComponent implements OnInit, OnDestroy 
   }
 
   updateMaterialName(): void {
-    if (this.educationalMaterial.name.find((n) => n.language === this.lang).materialname !== '') {
-      this.materialName = this.educationalMaterial.name.find(
-        (n) => n.language === this.lang
-      ).materialname
-    } else {
-      this.materialName = this.educationalMaterial.name.find(
-        (n) => n.language === 'fi'
-      ).materialname
-    }
+    this.materialName = langTextOfRows(this.educationalMaterial.name, 'materialname', this.lang)
   }
 
   getLicense(key: string): License {

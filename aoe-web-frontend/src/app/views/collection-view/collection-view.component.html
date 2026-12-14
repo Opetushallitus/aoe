@@ -467,13 +467,13 @@
                     @if (headingLevels.get(i) === 'h2') {
                       <h2 class="title">
                         <a [routerLink]="['/materiaali', materialOrHeading.id]">
-                          {{ materialDetails.get(materialOrHeading.id).name[lang] }}
+                          {{ materialDetails.get(materialOrHeading.id).name | langText: lang }}
                         </a>
                       </h2>
                     } @else {
                       <h3 class="title">
                         <a [routerLink]="['/materiaali', materialOrHeading.id]">
-                          {{ materialDetails.get(materialOrHeading.id).name[lang] }}
+                          {{ materialDetails.get(materialOrHeading.id).name | langText: lang }}
                         </a>
                       </h3>
                     }
@@ -554,7 +554,7 @@
                                           [id]="'fileSelector-' + materialOrHeading.id + '-' + material.id"
                                           role="tab"
                                           (click)="setPreviewMaterial(materialOrHeading.id, material)">
-                                          {{ material.displayName[lang] }}
+                                          {{ material.displayName | langText: lang }}
                                         </button>
                                       }
                                     </div>
