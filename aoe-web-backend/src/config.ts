@@ -40,10 +40,6 @@ export const isProduction = (): boolean => process.env.NODE_ENV === 'production'
 // Check that mandatory environment variables are available and report missing ones on exit.
 const missingEnvs: string[] = []
 process.env.ENV || missingEnvs.push('ENV')
-process.env.NODE_ENV || missingEnvs.push('NODE_ENV')
-process.env.PORT_LISTEN || missingEnvs.push('PORT_LISTEN')
-process.env.LOG_LEVEL || missingEnvs.push('LOG_LEVEL')
-process.env.CLOUD_STORAGE_ENABLED || missingEnvs.push('CLOUD_STORAGE_ENABLED')
 process.env.ANALYTICS_EXCLUDED_AGENT_IDENTIFIERS ||
   missingEnvs.push('ANALYTICS_EXCLUDED_AGENT_IDENTIFIERS')
 process.env.CONVERSION_TO_PDF_API || missingEnvs.push('CONVERSION_TO_PDF_API')
@@ -69,6 +65,32 @@ if (missingEnvs.length > 0) {
 }
 
 const environment = process.env.ENV
+
+const flag = z.enum(['0', '1']).transform((value) => value === '1')
+
+const applicationEnv = z
+  .object({
+    CLOUD_STORAGE_ENABLED: flag,
+    NEW_MATERIAL_FORM_ENABLED: flag.default(false),
+    LOG_LEVEL: z.string().min(1),
+    NODE_ENV: z.string().min(1),
+    PORT_LISTEN: z.coerce.number().int()
+  })
+  .transform((env) => ({
+    isCloudStorageEnabled: env.CLOUD_STORAGE_ENABLED,
+    isNewMaterialFormEnabled: env.NEW_MATERIAL_FORM_ENABLED,
+    logLevel: env.LOG_LEVEL,
+    nodeEnv: env.NODE_ENV,
+    portListen: env.PORT_LISTEN,
+    requestTimeoutMs: 30 * 60 * 1000
+  }))
+  .safeParse(process.env)
+if (!applicationEnv.success) {
+  logger.error(
+    `Invalid application environment variables: ${z.prettifyError(applicationEnv.error)}`
+  )
+  process.exit(1)
+}
 
 const cloudStorageEnv = z
   .object({
@@ -138,13 +160,7 @@ if (!scheduledTasksEnv.success) {
 
 export const config = {
   // General application start up configurations.
-  APPLICATION_CONFIG: {
-    isCloudStorageEnabled: (process.env.CLOUD_STORAGE_ENABLED === '1') as boolean,
-    logLevel: process.env.LOG_LEVEL as string,
-    nodeEnv: process.env.NODE_ENV as string,
-    portListen: parseInt(process.env.PORT_LISTEN as string, 10) as number,
-    requestTimeoutMs: 30 * 60 * 1000 // 30 min in ms
-  } as const,
+  APPLICATION_CONFIG: applicationEnv.data,
 
   // Cloud storage configurations.
   cloudStorage: cloudStorageEnv.data,

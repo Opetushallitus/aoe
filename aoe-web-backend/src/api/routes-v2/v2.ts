@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import collection from './collection'
+import features from './features'
 import material from './material'
 import metadata from './metadata'
 import process from './process'
@@ -13,6 +14,7 @@ import search from './search'
  */
 export const v2 = (router: Router): void => {
   collection(router)
+  features(router)
   material(router)
   metadata(router)
   process(router)
