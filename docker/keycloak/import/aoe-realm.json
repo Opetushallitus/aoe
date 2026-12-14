@@ -2,6 +2,10 @@
   "realm": "aoe",
   "enabled": true,
   "sslRequired": "none",
+  "loginTheme": "dev-quicklogin",
+  "attributes": {
+    "quickLoginUsers": "[{\"label\":\"aoeuser\",\"username\":\"aoeuser\",\"password\":\"password123\"},{\"label\":\"tuomas.jukola\",\"username\":\"tuomas.jukola\",\"password\":\"password123\"}]"
+  },
   "requiredActions": [
     {
       "alias": "VERIFY_PROFILE",

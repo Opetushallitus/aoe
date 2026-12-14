@@ -30,8 +30,8 @@ tasks:
   test:
     desc: Run backend unit tests, then the Playwright tests (wraps run-tests.sh)
     summary: |
-      Run the aoe-web-backend unit tests, then the Playwright tests against the
-      running local stack.
+      Run the aoe-web-backend unit tests, then the Playwright tests in the
+      Playwright Docker image (as CI) against the running local stack.
 
       Arguments after -- are passed to `playwright test`:
         --workers=1     run on one worker, as CI does; the default of several
@@ -45,7 +45,8 @@ tasks:
   test:ui:
     desc: Run the tests with the Playwright UI (wraps run-tests.sh --ui)
     summary: |
-      Run the backend unit tests, then open the Playwright UI.
+      Run the backend unit tests, then serve the Playwright UI at
+      http://localhost:9324.
 
       Arguments after -- are passed to `playwright test` after --ui,
       see `task --summary test`.

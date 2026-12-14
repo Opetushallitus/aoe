@@ -129,7 +129,7 @@ export const Materiaali = (page: Page) => {
       await expect(valinta).toBeChecked({ timeout: 1000 })
     }).toPass()
     await page.getByRole('button', { name: 'Lisää', exact: true }).click()
-    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.locator('modal-container')).toBeHidden()
   }
 
   const lisaaArvio = async (arvio: {

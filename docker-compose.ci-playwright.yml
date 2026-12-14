@@ -158,6 +158,7 @@ services:
     restart: always
     volumes:
       - ./docker/keycloak/import:/opt/keycloak/data/import
+      - ./docker/keycloak/themes:/opt/keycloak/themes
     healthcheck:
       test: [ "CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000" ]
       interval: 10s
