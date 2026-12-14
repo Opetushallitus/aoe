@@ -9,10 +9,12 @@ import {
 } from '@angular/core'
 import { ActivatedRoute, Params, Router, RouterLinkActive, RouterLink } from '@angular/router'
 import { MaterialService } from '@services/material.service'
-import { Observable, Subscription } from 'rxjs'
+import { forkJoin, Observable, of, Subscription } from 'rxjs'
+import { catchError, finalize } from 'rxjs/operators'
 import { EducationalMaterialForm } from '@models/educational-material-form'
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal'
 import { ToastService } from '@services/toast.service'
+import { FeatureService } from '@services/feature.service'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { Toast } from '@models/translations/toast'
 import { KoodistoService } from '@services/koodisto.service'
@@ -64,6 +66,7 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
   noPermissionTitle: string
   noPermissionMessage: string
   abortMessage: string
+  aborting = false
   uploadActive = false
 
   educationalMaterialEditForm$: Observable<EducationalMaterialForm> =
@@ -91,7 +94,8 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private translate: TranslateService,
-    private toastr: ToastService
+    private toastr: ToastService,
+    private featureService: FeatureService
   ) {}
 
   ngOnInit(): void {
@@ -146,6 +150,8 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.materialService.clearEducationalMaterialEditForm()
+    this.materialService.clearEducationalMaterialID()
+    this.materialService.clearUploadedFiles()
     this.subscriptionEducationalMaterialEditForm.unsubscribe()
     this.subscriptionRoute.unsubscribe()
     this.subscriptionTranslateAbort.unsubscribe()
@@ -166,13 +172,53 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
    * Removes edit material from session storage. Redirects user to user materials view.
    */
   abort(): void {
-    this.materialService.clearEducationalMaterialEditForm()
-    void this.router.navigate(['/omat-oppimateriaalit'])
+    this.aborting = true
     this.confirmModalRef.hide()
+    const edited = this.materialService.getEducationalMaterialEditForm()
+    this.materialService.clearEducationalMaterialEditForm()
+    const leave = (): void => void this.router.navigate(['/omat-oppimateriaalit'])
+    this.featureService.newMaterialForm$.subscribe((enabled) => {
+      const deletes = enabled ? this.uploadsToDiscard(edited) : []
+      if (!deletes.length) {
+        return leave()
+      }
+      forkJoin(deletes.map((delete$) => delete$.pipe(catchError(() => of(undefined)))))
+        .pipe(finalize(leave))
+        .subscribe()
+    })
+  }
+
+  private uploadsToDiscard(edited: EducationalMaterialForm): Observable<unknown>[] {
+    const original = this.educationalMaterialEditForm
+    if (!edited || !original) {
+      return []
+    }
+    const originalFileIds = new Set(original.fileDetails.map((file) => Number(file.id)))
+    const originalSubtitleIds = new Set(
+      original.fileDetails
+        .flatMap((file) => file.subtitles ?? [])
+        .map((subtitle) => Number(subtitle.id))
+    )
+    return edited.fileDetails.flatMap((file) => [
+      ...(file.id && !originalFileIds.has(Number(file.id))
+        ? [this.materialService.setMaterialObsoleted(file.id)]
+        : []),
+      ...(file.subtitles ?? [])
+        .filter((subtitle) => subtitle.id && !originalSubtitleIds.has(Number(subtitle.id)))
+        .map((subtitle) =>
+          this.materialService.setAttachmentObsoleted(
+            this.educationalMaterialID,
+            Number(subtitle.id)
+          )
+        )
+    ])
   }
 
   @HostListener('window:beforeunload')
   canDeactivate(): Observable<boolean> | boolean {
+    if (this.aborting) {
+      return true
+    }
     if (
       this.filesTab?.form.dirty ||
       this.basicTab?.form.dirty ||

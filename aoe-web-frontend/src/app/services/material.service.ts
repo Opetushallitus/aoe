@@ -191,6 +191,10 @@ export class MaterialService {
     )
   }
 
+  deleteEducationalMaterial(educationalMaterialID: number): Observable<unknown> {
+    return this.http.delete(`${urls.backendUrl}/material/${educationalMaterialID}`)
+  }
+
   createEmptyEducationalMaterial(name: EducationalMaterialPut['name']): Observable<number> {
     return this.http
       .post<{ id: number }>(`${urls.backendUrlV2}/material`, { name })

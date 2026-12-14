@@ -9,6 +9,7 @@ import {
 } from '@angular/core'
 import { ActivatedRoute, Params, Router, RouterLink, RouterLinkActive } from '@angular/router'
 import { Observable, Subscription } from 'rxjs'
+import { finalize } from 'rxjs/operators'
 import { storageKeys } from '@constants/storage-keys'
 import {
   BasedOnDetailsComponent,
@@ -21,6 +22,7 @@ import {
 } from './tabs'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { MaterialService } from '@services/material.service'
+import { FeatureService } from '@services/feature.service'
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal'
 import { UploadedFile } from '@models/uploaded-file'
 import { KoodistoService } from '@services/koodisto.service'
@@ -58,6 +60,7 @@ export class EducationalResourceFormComponent implements OnInit, OnDestroy {
   abortMessage: string
   confirmModalRef: BsModalRef
   uploadActive: boolean = false
+  aborting = false
 
   educationalMaterialID$: Observable<number> = this.materialService.educationalMaterialID$
   uploadedFiles$: Observable<UploadedFile[]> = this.materialService.uploadedFiles$
@@ -76,7 +79,8 @@ export class EducationalResourceFormComponent implements OnInit, OnDestroy {
     private modalService: BsModalService,
     private route: ActivatedRoute,
     private router: Router,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private featureService: FeatureService
   ) {}
 
   subscriptionRoute: Subscription
@@ -109,11 +113,14 @@ export class EducationalResourceFormComponent implements OnInit, OnDestroy {
     this.subscriptionTranslate.unsubscribe()
     sessionStorage.removeItem(storageKeys.newERLSKey)
     this.materialService.clearEducationalMaterialID()
-    this.materialService.pendingFiles = null
+    this.materialService.pendingFiles = undefined
   }
 
   @HostListener('window:beforeunload')
   canDeactivate(): Observable<boolean> | boolean {
+    if (this.aborting) {
+      return true
+    }
     if (
       this.filesTab?.form.dirty ||
       this.basicTab?.form.dirty ||
@@ -151,11 +158,25 @@ export class EducationalResourceFormComponent implements OnInit, OnDestroy {
    * Removes edit material from session storage. Redirects user to user materials view.
    */
   abort(): void {
+    this.aborting = true
+    this.confirmModalRef.hide()
+    const draftID = this.materialService.getEducationalMaterialID()
     this.materialService.clearEducationalMaterialEditForm()
     this.materialService.clearEducationalMaterialID()
     this.materialService.clearUploadedFiles()
     this.materialService.clearUploadResponses()
-    void this.router.navigate(['/omat-oppimateriaalit'])
-    this.confirmModalRef.hide()
+    this.materialService.pendingFiles = undefined
+    const leave = (): void => void this.router.navigate(['/omat-oppimateriaalit'])
+    this.featureService.newMaterialForm$.subscribe((enabled) => {
+      if (!enabled || !draftID) {
+        return leave()
+      }
+      this.materialService
+        .deleteEducationalMaterial(draftID)
+        .pipe(finalize(leave))
+        .subscribe({
+          error: (err) => console.error(`Deleting the draft EMID=${draftID} failed:`, err)
+        })
+    })
   }
 }
