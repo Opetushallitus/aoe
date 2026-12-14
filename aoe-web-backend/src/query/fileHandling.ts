@@ -39,7 +39,7 @@ import { finished, pipeline } from 'node:stream/promises'
 import os from 'node:os'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { updateDownloadCounter } from './analyticsQueries'
-import { insertEducationalMaterialName } from './apiQueries'
+import { storedLanguages, withLanguages } from './langTextQueries'
 import MulterFile = Express.Multer.File
 import { IClient } from 'pg-promise/typescript/pg-subset'
 import { z } from 'zod'
@@ -221,120 +221,27 @@ export const uploadAttachmentToMaterial = async (
   }
 }
 
-export const uploadMaterial = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const contentType = req.headers['content-type']
-    if (!contentType) {
-      return next(new StatusError(400, 'Missing content-type header'))
+// ponytail: legacy v1 route for frontends loaded before the v2 switch, delete after the next deploy
+export const decodeLegacyCreateMaterialForm = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void => {
+  upload.none()(req, res, (err: unknown) => {
+    if (err) {
+      next(new StatusError(400, 'Invalid multipart form', err))
+      return
     }
-
-    log.debug(req.body)
-    if (!contentType.startsWith('multipart/form-data')) {
-      return next(new StatusError(400, 'Wrong contentType'))
-    }
-    upload.single('file')(req, res, async (err: any) => {
-      try {
-        if (err) {
-          log.debug(err)
-          if (err.code === 'LIMIT_FILE_SIZE') {
-            next(new StatusError(413, err.message))
-          } else if (err instanceof StatusError) {
-            next(err)
-          } else {
-            next(new StatusError(500, 'Error in upload', err))
-          }
-          return
-        }
-        const resp: any = {}
-
-        // Send educationalmaterialid if no file send for link material creation.
-        if (!req.file) {
-          await db
-            .tx(async (t: any) => {
-              const id = await insertDataToEducationalMaterialTable(req, t)
-              if (req.body.name) {
-                await insertEducationalMaterialName(JSON.parse(req.body.name), id.id, t)
-              }
-              return id
-            })
-            .then((data: any) => {
-              resp.id = data.id
-              return res.status(200).json(resp)
-            })
-            .catch((err: Error) => {
-              next(new StatusError(500, 'Error in upload', err))
-            })
-        } else {
-          // Only the Playwright seed is known to upload through v1; remove this branch if this never fires.
-          log.error('Legacy v1 material upload with a file', {
-            originalname: req.file.originalname
-          })
-          const file: MulterFile = req.file
-          let materialid: string
-          const fileDetails = fileDetailsSchema.parse(req.body.fileDetails)
-          const material: any = []
-          db.tx(async (t: ITask<IClient>) => {
-            const emresp = await insertDataToEducationalMaterialTable(req, t)
-            const id = await insertDataToMaterialTable(
-              t,
-              emresp.id,
-              '',
-              fileDetails.language,
-              fileDetails.priority
-            )
-            material.push({ id: id.id, createFrom: file.originalname })
-            materialid = id.id
-            await insertDataToDisplayName(t, emresp.id, id.id, fileDetails)
-            return emresp
-          })
-            .then(async (data: any) => {
-              // return 200 if success and continue sending files to pouta
-              resp.id = data.id
-              resp.material = material
-              res.status(200).json(resp)
-              try {
-                if (typeof file !== 'undefined') {
-                  log.debug(materialid)
-                  const recordid = await insertDataToRecordTable(
-                    file,
-                    materialid,
-                    file.filename,
-                    config.cloudStorage.bucket,
-                    file.path
-                  )
-                  await extractUploadedPreview(file, recordid, file.filename)
-
-                  // convert file to pdf if office document
-                  try {
-                    if (isOfficeMimeType(file.mimetype) && recordid) {
-                      log.debug('Convert file and send to allas')
-                      await convertOfficeFileToStoredPDF(file.filename, recordid)
-                    }
-                  } catch (e) {
-                    log.debug('ERROR converting office file to pdf')
-                    log.error(e)
-                  }
-                }
-              } catch (err) {
-                log.debug(`error while sending file to pouta: ${JSON.stringify((<any>req).file)}`)
-                log.error(err)
-              }
-            })
-            .catch((err: Error) => {
-              if (!res.headersSent) {
-                next(new StatusError(500, `Error in upload: ${err}`))
-              }
-            })
-        }
-      } catch (err) {
-        if (!res.headersSent) {
-          next(new StatusError(500, `Error in upload`, err))
-        }
+    if (req.body.name !== undefined) {
+      const name = jsonFieldSchema.safeParse(req.body.name)
+      if (!name.success) {
+        next(new StatusError(400, 'Invalid name'))
+        return
       }
-    })
-  } catch (err) {
-    next(new StatusError(500, `Error in upload`, err))
-  }
+      req.body.name = name.data
+    }
+    next()
+  })
 }
 
 const uploadFileToBucket = (
@@ -504,50 +411,27 @@ async function extractUploadedPreview(
   }
 }
 
-const insertDataToEducationalMaterialTable = async (
-  req: Request,
-  t: ITask<IClient>
-): Promise<{ id: string }> => {
-  const uid = req.session?.passport?.user.uid
-  if (!uid) {
-    log.error('insertDataToEducationalMaterialTable missing uid in reques')
-    throw new Error('Missing uid!')
-  }
-  return await t.one<{ id: string }>(
-    `
-    INSERT INTO educationalmaterial (usersusername)
-    VALUES ($1)
-    RETURNING id
-  `,
-    [uid]
-  )
-}
-
-// Update or insert a material display name with the language versions (if available) and attach to a transaction.
-// A new implementation of insertDataToDisplayName() below.
 const upsertMaterialDisplayName = async (
   t: Transaction,
   materialId: string,
   fileDetails: FileDetails
 ): Promise<void> => {
-  // Define the languages we are interested in
-  const languages = ['en', 'fi', 'sv']
-
-  // Iterate over each language to perform find and upsert operations
-  for (const language of languages) {
+  // The material is new, so it has no display names to delete.
+  for (const language of storedLanguages(fileDetails.displayName)) {
     // Find the existing material display name for the current language
     const materialDisplayName = await MaterialDisplayName.findOne({
       where: { language, materialId },
       transaction: t
     })
 
-    // Determine the display name to use, falling back to the first available language if necessary
-    const displayName =
-      fileDetails.displayName[language] ||
-      materialDisplayName?.displayName ||
-      fileDetails.displayName.en ||
-      fileDetails.displayName.fi ||
-      fileDetails.displayName.sv
+    // Flag off keeps the old fallback that fills an empty language.
+    const displayName = config.APPLICATION_CONFIG.isNewMaterialFormEnabled
+      ? fileDetails.displayName[language]
+      : fileDetails.displayName[language] ||
+        materialDisplayName?.displayName ||
+        fileDetails.displayName.en ||
+        fileDetails.displayName.fi ||
+        fileDetails.displayName.sv
 
     // Perform the upsert operation for the current language
     await MaterialDisplayName.upsert(
@@ -564,7 +448,6 @@ const upsertMaterialDisplayName = async (
   }
 }
 
-// LEGACY IMPLEMENTATION. TODO: TO BE REMOVED
 export async function insertDataToDisplayName(
   t: any,
   educationalmaterialid: string,
@@ -572,20 +455,21 @@ export async function insertDataToDisplayName(
   fileDetails: any
 ) {
   if (fileDetails.displayName && materialid) {
-    const languages = ['fi', 'sv', 'en']
+    const displayNames = withLanguages(fileDetails.displayName)
+    const languages = storedLanguages(displayNames)
+    await t.none(
+      'DELETE FROM materialdisplayname WHERE materialid = $1 AND materialid IN (SELECT id FROM material WHERE educationalmaterialid = $2) AND language <> ALL($3::lang[])',
+      [materialid, educationalmaterialid, languages]
+    )
 
     for (const lang of languages) {
-      const displayName = getDisplayName(fileDetails.displayName, lang)
+      const displayName = displayNames[lang] || ''
       await t.none(
         'INSERT INTO materialdisplayname (displayname, language, materialid) (SELECT $1,$2,$3 where $3 in (select id from material where educationalmaterialid = $4)) ON CONFLICT (language, materialid) DO UPDATE Set displayname = $1;',
         [displayName, lang, materialid, educationalmaterialid]
       )
     }
   }
-}
-
-function getDisplayName(displayNameObj: any, lang: string): string {
-  return displayNameObj[lang] || displayNameObj.fi || displayNameObj.sv || displayNameObj.en || ''
 }
 
 const insertDataToMaterialTable = async (

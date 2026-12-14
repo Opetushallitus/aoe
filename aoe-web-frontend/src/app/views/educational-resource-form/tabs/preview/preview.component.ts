@@ -56,6 +56,7 @@ export class PreviewComponent implements OnInit, OnDestroy {
   lang: string = this.translate.getCurrentLang()
   savedData: any
   canDeactivate: boolean = false
+  saveError = ''
   educationalMaterialID: number
   uploadedFiles: UploadedFile[]
 
@@ -490,6 +491,7 @@ export class PreviewComponent implements OnInit, OnDestroy {
   onSubmit(): void {
     if (this.form.valid) {
       this.canDeactivate = true
+      this.saveError = ''
       // New material is always versioned
       this.savedData['isVersioned'] = true
       this.savedData['materials'] = this.uploadedFiles.map(
@@ -509,6 +511,8 @@ export class PreviewComponent implements OnInit, OnDestroy {
         .subscribe({
           error: (error): void => {
             console.error('Metadata post request failed in the preview module: ', error)
+            this.canDeactivate = false
+            this.saveError = this.translate.instant('forms.common.saveError')
           },
           complete: (): void => {
             sessionStorage.removeItem(storageKeys.newERLSKey)

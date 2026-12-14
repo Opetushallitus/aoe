@@ -189,14 +189,10 @@ export class MaterialService {
     )
   }
 
-  createEmptyEducationalMaterial(formData: FormData): Observable<number> {
+  createEmptyEducationalMaterial(name: EducationalMaterialPut['name']): Observable<number> {
     return this.http
-      .post<string>(`${urls.backendUrl}/material/file`, formData, {
-        headers: new HttpHeaders({
-          Accept: 'application/json'
-        })
-      })
-      .pipe(map((response: any): number => response.id))
+      .post<{ id: number }>(`${urls.backendUrlV2}/material`, { name })
+      .pipe(map((response): number => response.id))
   }
 
   /**
@@ -616,9 +612,9 @@ export class MaterialService {
             name:
               material.name.length > 0
                 ? {
-                    fi: material.name.find((row): boolean => row.language === 'fi').materialname,
-                    sv: material.name.find((row): boolean => row.language === 'sv').materialname,
-                    en: material.name.find((row): boolean => row.language === 'en').materialname
+                    fi: material.name.find((row): boolean => row.language === 'fi')?.materialname,
+                    sv: material.name.find((row): boolean => row.language === 'sv')?.materialname,
+                    en: material.name.find((row): boolean => row.language === 'en')?.materialname
                   }
                 : null,
             thumbnail: material.thumbnail
@@ -645,11 +641,11 @@ export class MaterialService {
               material.description.length > 0
                 ? {
                     fi: material.description.find((row): boolean => row.language === 'fi')
-                      .description,
+                      ?.description,
                     sv: material.description.find((row): boolean => row.language === 'sv')
-                      .description,
+                      ?.description,
                     en: material.description.find((row): boolean => row.language === 'en')
-                      .description
+                      ?.description
                   }
                 : null,
             license: material.license,
@@ -699,9 +695,9 @@ export class MaterialService {
               name:
                 r.name.length > 0
                   ? {
-                      fi: r.name.find((row): boolean => row.language === 'fi').materialname,
-                      sv: r.name.find((row): boolean => row.language === 'sv').materialname,
-                      en: r.name.find((row): boolean => row.language === 'en').materialname
+                      fi: r.name.find((row): boolean => row.language === 'fi')?.materialname,
+                      sv: r.name.find((row): boolean => row.language === 'sv')?.materialname,
+                      en: r.name.find((row): boolean => row.language === 'en')?.materialname
                     }
                   : null,
               thumbnail: r.thumbnail
@@ -725,9 +721,9 @@ export class MaterialService {
               description:
                 r.description.length > 0
                   ? {
-                      fi: r.description.find((row): boolean => row.language === 'fi').description,
-                      sv: r.description.find((row): boolean => row.language === 'sv').description,
-                      en: r.description.find((row): boolean => row.language === 'en').description
+                      fi: r.description.find((row): boolean => row.language === 'fi')?.description,
+                      sv: r.description.find((row): boolean => row.language === 'sv')?.description,
+                      en: r.description.find((row): boolean => row.language === 'en')?.description
                     }
                   : null,
               license: r.license,
@@ -1009,11 +1005,11 @@ export class MaterialService {
                 educationalMaterial.name.length > 0
                   ? {
                       fi: educationalMaterial.name.find((name) => name.language === 'fi')
-                        .materialname,
+                        ?.materialname,
                       sv: educationalMaterial.name.find((name) => name.language === 'sv')
-                        .materialname,
+                        ?.materialname,
                       en: educationalMaterial.name.find((name) => name.language === 'en')
-                        .materialname
+                        ?.materialname
                     }
                   : {
                       fi: null,
@@ -1051,11 +1047,11 @@ export class MaterialService {
                 educationalMaterial.description.length > 0
                   ? {
                       fi: educationalMaterial.description.find((desc) => desc.language === 'fi')
-                        .description,
+                        ?.description,
                       sv: educationalMaterial.description.find((desc) => desc.language === 'sv')
-                        .description,
+                        ?.description,
                       en: educationalMaterial.description.find((desc) => desc.language === 'en')
-                        .description
+                        ?.description
                     }
                   : {
                       fi: null,

@@ -580,6 +580,9 @@
   @if (hasUploadIssues) {
     <div class="alert alert-danger text-center" role="alert">{{ uploadErrorText }}</div>
   }
+  @if (saveError) {
+    <div class="alert alert-danger text-center" role="alert">{{ saveError }}</div>
+  }
   @if (hasEncryptedFiles) {
     <div class="alert alert-danger text-center" role="alert">{{ uploadEncryptedText }}</div>
   }

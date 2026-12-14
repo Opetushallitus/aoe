@@ -23,6 +23,7 @@ import { addRating, getRating, getUserRating } from '@/rating/rating'
 import { getUserData, hasAccessToCollection, userInfo } from '@/services/authService'
 import { updateUserSettings } from '@/users/userSettings'
 import {
+  createEducationalMaterial,
   getMaterial,
   getRecentMaterial,
   getUser,
@@ -30,7 +31,7 @@ import {
   updateTermsOfUsage,
   updateUser
 } from '@query/apiQueries'
-import { uploadAttachmentToMaterial, uploadMaterial } from '@query/fileHandling'
+import { decodeLegacyCreateMaterialForm, uploadAttachmentToMaterial } from '@query/fileHandling'
 import { downloadCollectionThumbnail, downloadEmThumbnail } from '@query/thumbnailHandler'
 import { checkAuthenticated, hasAccessToAOE, hasAccessToMaterial } from '@services/authService'
 import { verifyEmailToken } from '@services/mailService'
@@ -59,7 +60,12 @@ export default (router: Router): void => {
     hasAccessToMaterial,
     uploadAttachmentToMaterial
   )
-  router.post('/material/file', isAllasEnabled, checkAuthenticated, uploadMaterial)
+  router.post(
+    '/material/file',
+    checkAuthenticated,
+    decodeLegacyCreateMaterialForm,
+    createEducationalMaterial
+  )
   router.get('/messages/info', aoeRoutes)
   router.get('/metadata/:id', getMetadataExtension)
   router.put(

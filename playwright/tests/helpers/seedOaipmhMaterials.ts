@@ -178,14 +178,8 @@ export const createContainer = async (
   api: Awaited<ReturnType<typeof playwrightRequest.newContext>>,
   name: string
 ): Promise<number> => {
-  const res = await api.post('/api/v1/material/file', {
-    multipart: {
-      name: JSON.stringify({
-        fi: name,
-        sv: name,
-        en: name
-      })
-    }
+  const res = await api.post('/api/v2/material', {
+    data: { name: { fi: name } }
   })
   expect(res.status()).toBe(200)
   return Number((await res.json()).id)

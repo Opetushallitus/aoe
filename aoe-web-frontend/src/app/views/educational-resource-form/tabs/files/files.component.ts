@@ -84,6 +84,7 @@ export class FilesComponent implements OnInit, OnDestroy {
   submitted: boolean = false
   totalFileCount: number = 0
   hasUploadIssues: boolean = false
+  saveError = ''
   hasEncryptedFiles: boolean = false
   videoFiles: number[] = []
   uploadActive: boolean = false
@@ -564,6 +565,7 @@ export class FilesComponent implements OnInit, OnDestroy {
 
   onSubmit(): void {
     this.hasUploadIssues = false
+    this.saveError = ''
     this.submitted = true
     if (this.authService.hasUserData()) {
       this.validateFiles()
@@ -576,15 +578,15 @@ export class FilesComponent implements OnInit, OnDestroy {
         if (this.totalFileCount > 0) {
           // Create new empty framework for the educational material.
           if (!this.materialService.getEducationalMaterialID()) {
-            const formData: FormData = new FormData()
-            formData.append('name', JSON.stringify(this.names.value))
-            this.materialService.createEmptyEducationalMaterial(formData).subscribe({
+            this.materialService.createEmptyEducationalMaterial(this.names.value).subscribe({
               next: (educationalMaterialID: number): void => {
                 this.emitterEducationalMaterialID.emit(educationalMaterialID)
                 // this.materialService.setEducationalMaterialID(educationalMaterialID);
               },
-              error: (err) =>
-                console.error('Create empty framework request failed in the file upload:', err),
+              error: (err) => {
+                console.error('Create empty framework request failed in the file upload:', err)
+                this.saveError = this.translate.instant('forms.common.saveError')
+              },
               complete: () => this.uploadFiles()
             })
           } else {

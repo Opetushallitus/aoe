@@ -137,7 +137,7 @@ interface EmailMaterial {
 
 export async function getNewRatings() {
   const query =
-    "select distinct email, m.materialname from rating join educationalmaterial as em on em.id = rating.educationalmaterialid join materialname as m on em.id = m.educationalmaterialid join users on em.usersusername = users.username where rating.updatedat > (now() -  INTERVAL '1 days') and m.language = 'fi';"
+    "select distinct email, (select m.materialname from materialname as m where m.educationalmaterialid = em.id and m.materialname <> '' order by array_position(array['fi', 'sv', 'en'], m.language::text) limit 1) as materialname from rating join educationalmaterial as em on em.id = rating.educationalmaterialid join users on em.usersusername = users.username where rating.updatedat > (now() -  INTERVAL '1 days');"
   const data = await db.any<EmailMaterial>(query)
   return data
 }

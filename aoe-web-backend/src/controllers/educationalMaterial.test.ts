@@ -52,3 +52,16 @@ describe('educationalMaterialMetadataSchema material ids', () => {
     assert.equal(result.data?.materials?.[0].materialId, '19703')
   })
 })
+
+describe('educationalMaterialMetadataSchema key-value lists', () => {
+  it('reads an empty optional select sent as null as an empty list', () => {
+    const result = educationalMaterialMetadataSchema.safeParse({
+      educationalRoles: null,
+      educationalUses: null
+    })
+
+    assert.equal(result.success, true)
+    assert.deepEqual(result.data?.educationalRoles, [])
+    assert.deepEqual(result.data?.educationalUses, [])
+  })
+})

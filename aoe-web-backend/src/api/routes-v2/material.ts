@@ -1,4 +1,9 @@
-import { addLinkToMaterial, setAttachmentObsoleted, setMaterialObsoleted } from '@query/apiQueries'
+import {
+  addLinkToMaterial,
+  createEducationalMaterial,
+  setAttachmentObsoleted,
+  setMaterialObsoleted
+} from '@query/apiQueries'
 import {
   downloadAllMaterialsCompressed,
   downloadFile,
@@ -68,6 +73,8 @@ export default (router: Router): void => {
       })
     }
   )
+
+  router.post('/material', checkAuthenticated, createEducationalMaterial)
 
   // SINGLE FILE UPLOAD TO THE EDUCATIONAL MATERIAL
   // Upload a single file (material) to an existing educational material and stream to the cloud storage.

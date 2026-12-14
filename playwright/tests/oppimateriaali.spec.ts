@@ -121,6 +121,10 @@ test('epäonnistunut tallennus näyttää virheen eikä tyhjennä esikatselua', 
   // the user hits when they step back to fix something and retry.
   const previewAgain = await (await preview.edellinen()).seuraava()
   await previewAgain.expectFilesStillListed()
+
+  await page.unroute(`**/api/v1/material/${materialId}`)
+  const { materiaali: uusi } = await luoMateriaali(page, 'Tallennusvirheen jälkeen')
+  expect(await uusi.getMateriaaliNumero()).not.toBe(materialId)
 })
 
 test('tiedostovaiheen toistuva lähetys ei jätä tiedostoa ilman id:tä', async ({ page }) => {

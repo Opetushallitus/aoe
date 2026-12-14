@@ -1,46 +1,46 @@
+import { removeInvalidXMLCharacters } from '@util/invalidXMLCharValidator'
 import { z } from 'zod'
 
-// A material row id is interpolated into a bigint column, so only a whole number is a
-// valid id. This used to be z.coerce.string(), which turned a missing id into the
-// literal string "null": that passed validation and then aborted the entire update
-// transaction with `invalid input syntax for type bigint`, leaving the user with
-// "Tallennus epäonnistui" and no way to retry out of it (AOE-122 follow-up).
+// Interpolated into a bigint column: a missing id must fail here, not abort the update.
 const materialRowId = z
   .union([z.number().int().positive(), z.string().regex(/^\d+$/)])
   .transform((value) => String(value))
-// Koodisto keys are free-form text — numeric in some vocabularies, "P1"-style in
-// others — and land in a text column, so only a missing key is rejected here.
+// Koodisto keys are numeric in some vocabularies and "P1"-style in others.
 const koodistoKey = z.union([z.number(), z.string().min(1)]).transform((value) => String(value))
-const localizedText = z.object({
+export const localizedText = z.object({
   fi: z.string().nullish(),
   sv: z.string().nullish(),
   en: z.string().nullish()
 })
-// Frontend EducationalMaterialPut types these as string; keep them strict.
+// Descriptions go to the OAI-PMH XML feed.
+const xmlText = z
+  .string()
+  .nullish()
+  .transform((text) => text && removeInvalidXMLCharacters(text, true))
+const xmlSafeLocalizedText = z.object({ fi: xmlText, sv: xmlText, en: xmlText })
 const keyValue = z.object({ key: z.string(), value: z.string() })
-// AgeRangeMin/Max are INTEGER columns, so GET serialises them as numbers, while the
-// text input yields strings once the user types — both reach the PUT body. Normalise
-// to a number and mirror the form's bounds (validator-params.ts: 0-999, whole years).
+const keyValueList = z
+  .array(keyValue)
+  .nullish()
+  .transform((list) => list ?? [])
+// GET returns numbers, the form's text input sends strings.
 const ageValue = z.preprocess(
   (value) => (value === '' ? null : value),
   z.coerce.number().int().min(0).max(999).nullish()
 )
 
-/**
- * Validates the metadata body of PUT /material/:edumaterialid. Fields are permissive
- * (optional/nullish) to match what the wizard sends. Unknown keys are stripped.
- */
+// Body of PUT /material/:edumaterialid.
 export const educationalMaterialMetadataSchema = z.object({
   name: localizedText.nullish(),
-  description: localizedText.nullish(),
-  keywords: z.array(keyValue).nullish(),
-  educationalRoles: z.array(keyValue).nullish(),
-  educationalUses: z.array(keyValue).nullish(),
-  learningResourceTypes: z.array(keyValue).nullish(),
-  educationalLevels: z.array(keyValue).nullish(),
-  accessibilityFeatures: z.array(keyValue).nullish(),
-  accessibilityHazards: z.array(keyValue).nullish(),
-  publisher: z.array(keyValue).nullish(),
+  description: xmlSafeLocalizedText.nullish(),
+  keywords: keyValueList,
+  educationalRoles: keyValueList,
+  educationalUses: keyValueList,
+  learningResourceTypes: keyValueList,
+  educationalLevels: keyValueList,
+  accessibilityFeatures: keyValueList,
+  accessibilityHazards: keyValueList,
+  publisher: keyValueList,
   authors: z
     .array(
       z.object({
@@ -106,8 +106,7 @@ export const educationalMaterialMetadataSchema = z.object({
       z.object({
         id: materialRowId,
         displayName: localizedText.nullish(),
-        // The wizard sends a language code string; older clients sent { key, value }.
-        language: z.union([z.string(), keyValue]).nullish(),
+        language: z.string().nullish(),
         link: z.string().nullish()
       })
     )
@@ -125,4 +124,5 @@ export const educationalMaterialMetadataSchema = z.object({
     .nullish()
 })
 
+export type LocalizedText = z.infer<typeof localizedText>
 export type EducationalMaterialMetadata = z.infer<typeof educationalMaterialMetadataSchema>

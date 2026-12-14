@@ -1,5 +1,8 @@
 import { config } from '@/config'
-import { EducationalMaterialMetadata } from '@/controllers/educationalMaterialMetadataSchema'
+import {
+  EducationalMaterialMetadata,
+  localizedText
+} from '@/controllers/educationalMaterialMetadataSchema'
 import { StatusError } from '@/helpers/errorHandler'
 import { isOfficeMimeType } from '@/helpers/officeToPdfConverter'
 import { db, pgp } from '@resource/postgresClient'
@@ -7,17 +10,49 @@ import { updateEsDocument } from '@search/es'
 import { hasDownloadableFiles } from '@search/esQueries'
 import { hasAccesstoPublication } from '@services/authService'
 import { aoeThumbnailDownloadUrl } from '@services/urlService'
-import { removeInvalidXMLCharacters } from '@util/invalidXMLCharValidator'
+import { idParamSchema } from '@util/requestValidator'
 import * as log from '@util/winstonLogger'
 import * as pgLib from 'pg-promise'
 import { z } from 'zod'
 import { updateViewCounter } from './analyticsQueries'
 import { insertDataToDisplayName } from './fileHandling'
+import {
+  insertEducationalMaterialName,
+  storedLanguages,
+  upsertMaterialDescription
+} from './langTextQueries'
 import { getOwnerName } from './materialQueries'
 
 import type { NextFunction, Request, Response } from 'express'
 import type { ITask } from 'pg-promise'
 import pg from 'pg-promise/typescript/pg-subset'
+
+const createEducationalMaterialBodySchema = z.object({ name: localizedText })
+
+export const createEducationalMaterial = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const body = createEducationalMaterialBodySchema.safeParse(req.body)
+  if (!body.success) {
+    next(new StatusError(400, 'Invalid name'))
+    return
+  }
+  try {
+    const id = await db.tx(async (t) => {
+      const { id } = await t.one<{ id: string }>(
+        'INSERT INTO educationalmaterial (usersusername) VALUES ($1) RETURNING id',
+        [req.session.passport.user.uid]
+      )
+      await insertEducationalMaterialName(t, id, body.data.name)
+      return id
+    })
+    res.status(200).json({ id })
+  } catch (err) {
+    next(new StatusError(500, 'Creating educational material failed', err))
+  }
+}
 
 export async function addLinkToMaterial(req: Request, res: Response, next: NextFunction) {
   try {
@@ -35,24 +70,14 @@ export async function addLinkToMaterial(req: Request, res: Response, next: NextF
 
       const insertIntoMaterialDisplayNameQuery =
         'INSERT INTO materialdisplayname (displayname, language, materialid) (SELECT $1,$2,$3 where $3 in (select id from material where educationalmaterialid = $4)) ON CONFLICT (language, materialid) DO UPDATE Set displayname = $1;'
-      await t.none(insertIntoMaterialDisplayNameQuery, [
-        displayName.fi || '',
-        'fi',
-        newLink.id,
-        req.params.edumaterialid
-      ])
-      await t.none(insertIntoMaterialDisplayNameQuery, [
-        displayName.sv || '',
-        'sv',
-        newLink.id,
-        req.params.edumaterialid
-      ])
-      await t.none(insertIntoMaterialDisplayNameQuery, [
-        displayName.en || '',
-        'en',
-        newLink.id,
-        req.params.edumaterialid
-      ])
+      for (const language of storedLanguages(displayName)) {
+        await t.none(insertIntoMaterialDisplayNameQuery, [
+          displayName[language] || '',
+          language,
+          newLink.id,
+          req.params.edumaterialid
+        ])
+      }
 
       const setUpdateTimestamp = 'update educationalmaterial set updatedat = now() where id = $1;'
       await t.none(setUpdateTimestamp, [req.params.edumaterialid])
@@ -576,27 +601,24 @@ export async function setEducationalMaterialObsoleted(
   res: Response,
   next: NextFunction
 ) {
+  const parsedId = idParamSchema.safeParse(req.params.edumaterialid)
+  if (!parsedId.success) {
+    next(new StatusError(400, 'Invalid edumaterialid req param'))
+    return
+  }
+  const emid = parsedId.data
   try {
-    let query
-    let data
-    await db.tx({ mode }, async (t: any) => {
-      const queries: any = []
-      query = "update educationalmaterial SET obsoleted = '1' WHERE id = $1;"
-      queries.push(await db.none(query, [req.params.edumaterialid]))
-      query = "update material SET obsoleted = '1' WHERE educationalmaterialid = $1 returning id;"
-      data = await db.any(query, [req.params.edumaterialid])
-      queries.push(data)
-      const arr: string[] = []
-      for (let i = 1; i <= data.length; i++) {
-        arr.push(`('${data[i - 1].id}')`)
-      }
-      if (arr.length > 0) {
-        query = `update attachment SET obsoleted = '1' WHERE materialid in (${arr.join(',')} );`
-        queries.push(await db.none(query))
-      }
-      query = 'update educationalmaterial set updatedat = now() where id = $1'
-      queries.push(await db.none(query, [req.params.edumaterialid]))
-      return t.batch(queries)
+    await db.tx(async (t) => {
+      await t.none(
+        "UPDATE educationalmaterial SET obsoleted = '1', updatedat = NOW() WHERE id = $1",
+        [emid]
+      )
+      await t.none(
+        `UPDATE attachment SET obsoleted = '1'
+         WHERE materialid IN (SELECT id FROM material WHERE educationalmaterialid = $1)`,
+        [emid]
+      )
+      await t.none("UPDATE material SET obsoleted = '1' WHERE educationalmaterialid = $1", [emid])
     })
     res.status(204).send()
     updateEsDocument().catch((err: Error) => {
@@ -607,43 +629,28 @@ export async function setEducationalMaterialObsoleted(
   }
 }
 
-/**
- * @param {e.Request} req
- * @param {e.Response} res
- * @param {e.NextFunction} next
- * @return {Promise<void>}
- */
 export const setMaterialObsoleted = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
+  const parsedId = idParamSchema.safeParse(req.params.materialid)
+  if (!parsedId.success) {
+    next(new StatusError(400, 'Invalid materialid req param'))
+    return
+  }
+  const materialid = parsedId.data
   try {
-    await db.tx({ mode }, async (t: any): Promise<any> => {
-      const queries: any = []
-      let query: string
-      query = `
-        UPDATE material
-        SET obsoleted = '1'
-        WHERE id = $1
-        RETURNING educationalmaterialid
-      `
-      queries.push(await db.one(query, [req.params.materialid]))
-      query = `
-        UPDATE attachment
-        SET obsoleted = '1'
-        WHERE materialid = $1
-      `
-      queries.push(await db.none(query, [req.params.materialid]))
-      query = `
-        UPDATE educationalmaterial
-        SET updatedat = NOW()
-        WHERE id = $1
-      `
-      queries.push(await db.none(query, [req.params.edumaterialid]))
-      return t.batch(queries)
+    await db.tx(async (t) => {
+      await t.none("UPDATE material SET obsoleted = '1' WHERE id = $1", [materialid])
+      await t.none("UPDATE attachment SET obsoleted = '1' WHERE materialid = $1", [materialid])
+      await t.none(
+        `UPDATE educationalmaterial SET updatedat = NOW()
+         WHERE id = (SELECT educationalmaterialid FROM material WHERE id = $1)`,
+        [materialid]
+      )
     })
-    res.status(200).json({ obsoleted: req.params.materialid })
+    res.status(200).json({ obsoleted: materialid })
     updateEsDocument().catch((err: Error): void => {
       log.error('Search index update failed', err)
     })
@@ -657,25 +664,24 @@ export const setAttachmentObsoleted = async (
   res: Response,
   next: NextFunction
 ): Promise<void> => {
+  const parsedId = idParamSchema.safeParse(req.params.attachmentid)
+  if (!parsedId.success) {
+    next(new StatusError(400, 'Invalid attachmentid req param'))
+    return
+  }
+  const attachmentid = parsedId.data
   try {
-    let query
-    let data
-    await db.tx({ mode }, async (t: any): Promise<any> => {
-      const queries: any = []
-      query = `
-        UPDATE attachment
-        SET obsoleted = '1'
-        WHERE id = $1
-      `
-      data = await db.any(query, [req.params.attachmentid])
-      queries.push(data)
-      query = `
-        UPDATE educationalmaterial
-        SET updatedat = now()
-        WHERE id = $1
-      `
-      queries.push(await db.none(query, [req.params.edumaterialid]))
-      return t.batch(queries)
+    await db.tx(async (t) => {
+      await t.none("UPDATE attachment SET obsoleted = '1' WHERE id = $1", [attachmentid])
+      await t.none(
+        `UPDATE educationalmaterial SET updatedat = NOW()
+         WHERE id = (
+           SELECT m.educationalmaterialid FROM material m
+           JOIN attachment a ON a.materialid = m.id
+           WHERE a.id = $1
+         )`,
+        [attachmentid]
+      )
     })
     res.status(200).json({ status: 'deleted' })
     updateEsDocument().catch((err: Error) => {
@@ -686,221 +692,6 @@ export const setAttachmentObsoleted = async (
   }
 }
 
-async function setLanguage(obj: any) {
-  if (obj) {
-    // Set 'fi' based on the availability of 'sv' and 'en'
-    if (!obj.fi || obj.fi === '') {
-      obj.fi = obj.sv || obj.en || ''
-    }
-
-    // Set 'sv' based on the availability of 'fi' and 'en'
-    if (!obj.sv || obj.sv === '') {
-      obj.sv = obj.fi || obj.en || ''
-    }
-
-    // Set 'en' based on the availability of 'fi' and 'sv'
-    if (!obj.en || obj.en === '') {
-      obj.en = obj.fi || obj.sv || ''
-    }
-  }
-}
-
-const insertDataToDescription = async (t: any, educationalmaterialid: string, description: any) => {
-  const queries = []
-  const query =
-    'INSERT ' +
-    'INTO materialdescription ' +
-    '(description, language, educationalmaterialid) ' +
-    'VALUES ($1, $2, $3) ' +
-    'ON CONFLICT (language, educationalmaterialid) DO ' +
-    'UPDATE SET description = $1'
-  if (description && educationalmaterialid) {
-    if (!description.fi || description.fi === '') {
-      if (!description.sv || description.sv === '') {
-        if (!description.en || description.en === '') {
-          queries.push(await t.any(query, ['', 'fi', educationalmaterialid]))
-        } else {
-          queries.push(
-            await t.any(query, [
-              removeInvalidXMLCharacters(description.en, true),
-              'fi',
-              educationalmaterialid
-            ])
-          )
-        }
-      } else {
-        queries.push(
-          await t.any(query, [
-            removeInvalidXMLCharacters(description.sv, true),
-            'fi',
-            educationalmaterialid
-          ])
-        )
-      }
-    } else {
-      queries.push(
-        await t.any(query, [
-          removeInvalidXMLCharacters(description.fi, true),
-          'fi',
-          educationalmaterialid
-        ])
-      )
-    }
-
-    if (!description.sv || description.sv === '') {
-      if (!description.fi || description.fi === '') {
-        if (!description.en || description.en === '') {
-          queries.push(await t.any(query, ['', 'sv', educationalmaterialid]))
-        } else {
-          queries.push(
-            await t.any(query, [
-              removeInvalidXMLCharacters(description.en, true),
-              'sv',
-              educationalmaterialid
-            ])
-          )
-        }
-      } else {
-        queries.push(
-          await t.any(query, [
-            removeInvalidXMLCharacters(description.fi, true),
-            'sv',
-            educationalmaterialid
-          ])
-        )
-      }
-    } else {
-      queries.push(
-        await t.any(query, [
-          removeInvalidXMLCharacters(description.sv, true),
-          'sv',
-          educationalmaterialid
-        ])
-      )
-    }
-
-    if (!description.en || description.en === '') {
-      if (!description.fi || description.fi === '') {
-        if (!description.sv || description.sv === '') {
-          queries.push(await t.any(query, ['', 'en', educationalmaterialid]))
-        } else {
-          queries.push(
-            await t.any(query, [
-              removeInvalidXMLCharacters(description.sv, true),
-              'en',
-              educationalmaterialid
-            ])
-          )
-        }
-      } else {
-        queries.push(
-          await t.any(query, [
-            removeInvalidXMLCharacters(description.fi, true),
-            'en',
-            educationalmaterialid
-          ])
-        )
-      }
-    } else {
-      queries.push(
-        await t.any(query, [
-          removeInvalidXMLCharacters(description.en, true),
-          'en',
-          educationalmaterialid
-        ])
-      )
-    }
-  }
-  return queries
-}
-
-export interface NameObject {
-  en?: string | null
-  sv?: string | null
-  fi?: string | null
-}
-
-export async function insertEducationalMaterialName(materialname: NameObject, id: string, t: any) {
-  const query =
-    'INSERT INTO materialname (materialname, language, slug, educationalmaterialid) ' +
-    'VALUES ($1, $2, $3, $4) ' +
-    'ON CONFLICT (language,educationalmaterialid) DO ' +
-    'UPDATE SET materialname = $1, slug = $3'
-  const queries = []
-  await setLanguage(materialname)
-  log.debug(`Query in insertEducationalMaterialName(): ${query}`)
-  if (materialname.fi === null) {
-    queries.push(await t.any(query, ['', 'fi', '', id]))
-  } else {
-    queries.push(await t.any(query, [materialname.fi, 'fi', '', id]))
-  }
-  if (materialname.sv === null) {
-    queries.push(await t.any(query, ['', 'sv', '', id]))
-  } else {
-    queries.push(await t.any(query, [materialname.sv, 'sv', '', id]))
-  }
-  if (materialname.en === null) {
-    queries.push(await t.any(query, ['', 'en', '', id]))
-  } else {
-    queries.push(await t.any(query, [materialname.en, 'en', '', id]))
-  }
-  return queries
-}
-
-type KeyedRowSpec = {
-  table: string
-  keyColumn: string
-  valueColumn: string
-  updateOnConflict: boolean
-}
-
-type AlignmentRow = {
-  id: number
-  alignmenttype: string
-  objectkey: string
-  source: string
-}
-
-/**
- * Replace the key/value rows of a material-scoped lookup table: delete the rows whose key
- * is no longer present, then upsert the current set. Every key/value is bound as a
- * parameter (identifiers via pg-promise name/csv formatting), so caller-supplied strings
- * can never alter the SQL. `table`, `keyColumn` and `valueColumn` are trusted constants.
- */
-const syncKeyedRows = async (
-  t: ITask<pg.IClient> & pg.IClient,
-  spec: KeyedRowSpec,
-  emid: string,
-  items?: Array<{ key: string; value: string }> | null
-): Promise<void> => {
-  const { table, keyColumn, valueColumn, updateOnConflict } = spec
-  if (!items || items.length < 1) {
-    await t.none('DELETE FROM $1:name WHERE educationalmaterialid = $2', [table, emid])
-    return
-  }
-  await t.none('DELETE FROM $1:name WHERE educationalmaterialid = $2 AND $3:name NOT IN ($4:csv)', [
-    table,
-    emid,
-    keyColumn,
-    items.map((item) => item.key)
-  ])
-  const columns = new pgp.helpers.ColumnSet([keyColumn, valueColumn, 'educationalmaterialid'], {
-    table
-  })
-  const rows = items.map((item) => ({
-    [keyColumn]: item.key,
-    [valueColumn]: item.value,
-    educationalmaterialid: emid
-  }))
-  const conflict = updateOnConflict
-    ? pgp.as.format(
-        'ON CONFLICT ($1:name, educationalmaterialid) DO UPDATE SET $2:name = EXCLUDED.$2:name',
-        [keyColumn, valueColumn]
-      )
-    : pgp.as.format('ON CONFLICT ($1:name, educationalmaterialid) DO NOTHING', [keyColumn])
-  await t.none(`${pgp.helpers.insert(rows, columns)} ${conflict}`)
-}
-
 const materialPreviewSchema = z.object({
   preview_prefix: z.string().nullable(),
   preview_entry_path: z.string().nullable(),
@@ -909,288 +700,216 @@ const materialPreviewSchema = z.object({
 
 const versionSchema = z.object({ publishedat: z.string() })
 
+const replaceRows = async (
+  t: ITask<pg.IClient> & pg.IClient,
+  table: string,
+  keyColumn: string,
+  valueColumn: string,
+  emid: string,
+  items: Array<{ key: string; value: string }>
+): Promise<void> => {
+  await t.none('DELETE FROM $1:name WHERE educationalmaterialid = $2', [table, emid])
+  for (const item of items) {
+    await t.none(
+      'INSERT INTO $1:name ($2:name, $3:name, educationalmaterialid) VALUES ($4, $5, $6) ON CONFLICT DO NOTHING',
+      [table, keyColumn, valueColumn, item.key, item.value, emid]
+    )
+  }
+}
+
 export const updateMaterial = async (
   metadata: EducationalMaterialMetadata,
   emid: string
 ): Promise<{ publishedat: string } | undefined> => {
-  return await db
-    .tx(async (t) => {
-      log.debug(`Update metadata in updateMaterial(): ${JSON.stringify(metadata)}`)
+  return await db.tx(async (t) => {
+    if (metadata.name) {
+      await insertEducationalMaterialName(t, emid, metadata.name)
+    }
+    if (metadata.description) {
+      await upsertMaterialDescription(t, emid, metadata.description)
+    }
 
-      if (metadata.name) {
-        await insertEducationalMaterialName(metadata.name, emid, t)
-      }
-
-      // material
-      const dnow: number = Date.now() / 1000.0
-      await t.none(
-        `
+    await t.none(
+      `
         UPDATE educationalmaterial
         SET (expires, UpdatedAt, timeRequired, agerangeMin, agerangeMax, licensecode, suitsAllEarlyChildhoodSubjects,
           suitsAllPrePrimarySubjects, suitsAllBasicStudySubjects, suitsAllUpperSecondarySubjects,
           suitsAllVocationalDegrees, suitsAllSelfMotivatedSubjects, suitsAllBranches, suitsAllUpperSecondarySubjectsNew) =
-          ($1, to_timestamp($2), $3, $4, $5, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-        WHERE id = $6
+          ($1, now(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        WHERE id = $14
       `,
+      [
+        metadata.expires,
+        metadata.timeRequired || '',
+        metadata.typicalAgeRange?.typicalAgeRangeMin,
+        metadata.typicalAgeRange?.typicalAgeRangeMax,
+        metadata.license,
+        metadata.suitsAllEarlyChildhoodSubjects,
+        metadata.suitsAllPrePrimarySubjects,
+        metadata.suitsAllBasicStudySubjects,
+        metadata.suitsAllUpperSecondarySubjects,
+        metadata.suitsAllVocationalDegrees,
+        metadata.suitsAllSelfMotivatedSubjects,
+        metadata.suitsAllBranches,
+        metadata.suitsAllUpperSecondarySubjectsNew,
+        emid
+      ]
+    )
+
+    await replaceRows(
+      t,
+      'educationalaudience',
+      'educationalrolekey',
+      'educationalrole',
+      emid,
+      metadata.educationalRoles
+    )
+    await replaceRows(
+      t,
+      'educationaluse',
+      'educationalusekey',
+      'value',
+      emid,
+      metadata.educationalUses
+    )
+    await replaceRows(
+      t,
+      'learningresourcetype',
+      'learningresourcetypekey',
+      'value',
+      emid,
+      metadata.learningResourceTypes
+    )
+    await replaceRows(t, 'keyword', 'keywordkey', 'value', emid, metadata.keywords)
+    await replaceRows(t, 'publisher', 'publisherkey', 'name', emid, metadata.publisher)
+    await replaceRows(
+      t,
+      'accessibilityfeature',
+      'accessibilityfeaturekey',
+      'value',
+      emid,
+      metadata.accessibilityFeatures
+    )
+    await replaceRows(
+      t,
+      'accessibilityhazard',
+      'accessibilityhazardkey',
+      'value',
+      emid,
+      metadata.accessibilityHazards
+    )
+    await replaceRows(
+      t,
+      'educationallevel',
+      'educationallevelkey',
+      'value',
+      emid,
+      metadata.educationalLevels
+    )
+
+    await t.none(
+      'DELETE FROM isbasedonauthor WHERE isbasedonid IN (SELECT id FROM isbasedon WHERE educationalmaterialid = $1)',
+      [emid]
+    )
+    await t.none('DELETE FROM isbasedon WHERE educationalmaterialid = $1', [emid])
+    for (const external of metadata.isBasedOn?.externals ?? []) {
+      const inserted = await t.one(
+        'INSERT INTO isbasedon (materialname, url, educationalmaterialid) VALUES ($1, $2, $3) ON CONFLICT (materialname, educationalmaterialid) DO UPDATE SET url = $2 RETURNING id',
+        [external.name, external.url, emid]
+      )
+      await t.none(
+        'INSERT INTO isbasedonauthor (authorname, isbasedonid) SELECT unnest($1::text[]), $2',
+        [external.author, inserted.id]
+      )
+    }
+
+    await t.none('DELETE FROM alignmentobject WHERE educationalmaterialid = $1', [emid])
+    for (const element of metadata.alignmentObjects ?? []) {
+      await t.none(
+        'INSERT INTO alignmentobject (alignmenttype, targetname, source, educationalmaterialid, objectkey, educationalframework, targeturl) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT ON CONSTRAINT constraint_alignmentobject DO NOTHING',
         [
-          metadata.expires,
-          dnow,
-          metadata.timeRequired || '',
-          metadata.typicalAgeRange ? metadata.typicalAgeRange.typicalAgeRangeMin : undefined,
-          metadata.typicalAgeRange ? metadata.typicalAgeRange.typicalAgeRangeMax : undefined,
+          element.alignmentType,
+          element.targetName,
+          element.source,
           emid,
-          metadata.license,
-          metadata.suitsAllEarlyChildhoodSubjects,
-          metadata.suitsAllPrePrimarySubjects,
-          metadata.suitsAllBasicStudySubjects,
-          metadata.suitsAllUpperSecondarySubjects,
-          metadata.suitsAllVocationalDegrees,
-          metadata.suitsAllSelfMotivatedSubjects,
-          metadata.suitsAllBranches,
-          metadata.suitsAllUpperSecondarySubjectsNew
+          element.key,
+          element.educationalFramework || '',
+          element.targetUrl
         ]
       )
+    }
 
-      // description
-      if (metadata.description) {
-        await insertDataToDescription(t, emid, metadata.description)
-      }
-
-      await syncKeyedRows(
-        t,
-        {
-          table: 'educationalaudience',
-          keyColumn: 'educationalrolekey',
-          valueColumn: 'educationalrole',
-          updateOnConflict: true
-        },
-        emid,
-        metadata.educationalRoles
-      )
-      await syncKeyedRows(
-        t,
-        {
-          table: 'educationaluse',
-          keyColumn: 'educationalusekey',
-          valueColumn: 'value',
-          updateOnConflict: true
-        },
-        emid,
-        metadata.educationalUses
-      )
-      await syncKeyedRows(
-        t,
-        {
-          table: 'learningresourcetype',
-          keyColumn: 'learningresourcetypekey',
-          valueColumn: 'value',
-          updateOnConflict: true
-        },
-        emid,
-        metadata.learningResourceTypes
-      )
-      await syncKeyedRows(
-        t,
-        {
-          table: 'keyword',
-          keyColumn: 'keywordkey',
-          valueColumn: 'value',
-          updateOnConflict: true
-        },
-        emid,
-        metadata.keywords
-      )
-      await syncKeyedRows(
-        t,
-        {
-          table: 'publisher',
-          keyColumn: 'publisherkey',
-          valueColumn: 'name',
-          updateOnConflict: true
-        },
-        emid,
-        metadata.publisher
-      )
-      const isBasedonArr = metadata.isBasedOn?.externals ?? []
+    await t.none('DELETE FROM author WHERE educationalmaterialid = $1', [emid])
+    for (const element of metadata.authors ?? []) {
       await t.none(
-        'DELETE FROM isbasedonauthor WHERE isbasedonid IN (SELECT id FROM isbasedon WHERE educationalmaterialid = $1)',
+        'INSERT INTO author (authorname, organization, educationalmaterialid, organizationkey) VALUES ($1, $2, $3, $4)',
+        [
+          element.author || '',
+          element.organization?.value ?? '',
+          emid,
+          element.organization?.key ?? ''
+        ]
+      )
+    }
+
+    for (const element of metadata.fileDetails ?? []) {
+      await insertDataToDisplayName(t, emid, element.id, element)
+      await t.none(
+        'UPDATE material SET materiallanguagekey = $1 WHERE id = $2 AND educationalmaterialid = $3',
+        [element.language, element.id, emid]
+      )
+      if (element.link) {
+        await t.none('UPDATE material SET link = $1 WHERE id = $2 AND educationalmaterialid = $3', [
+          element.link,
+          element.id,
+          emid
+        ])
+      }
+    }
+
+    for (const element of metadata.attachmentDetails ?? []) {
+      await t.none(
+        'UPDATE attachment SET kind = $1, defaultfile = $2, label = $3, srclang = $4 WHERE id = $5 AND materialid IN (SELECT id FROM material WHERE educationalmaterialid = $6)',
+        [element.kind, element.default, element.label, element.lang, element.id, emid]
+      )
+    }
+
+    if (!metadata.materials) {
+      return undefined
+    }
+
+    if (!metadata.isVersioned) {
+      for (const element of metadata.materials) {
+        await t.none(
+          'UPDATE versioncomposition SET priority = $3 WHERE educationalmaterialid = $1 AND materialid = $2 AND publishedat = (SELECT max(publishedat) FROM versioncomposition WHERE educationalmaterialid = $1)',
+          [emid, element.materialId, element.priority]
+        )
+      }
+      return undefined
+    }
+
+    await t.none(
+      'UPDATE educationalmaterial SET publishedat = now() WHERE id = $1 AND publishedat IS NULL',
+      [emid]
+    )
+    const version = versionSchema.parse(
+      await t.one(
+        'INSERT INTO educationalmaterialversion (educationalmaterialid, publishedat) VALUES ($1, now()::timestamp(3)) RETURNING publishedat',
         [emid]
       )
-      await t.none('DELETE FROM isbasedon WHERE educationalmaterialid = $1', [emid])
-      for (const external of isBasedonArr) {
-        const inserted = await t.one(
-          'INSERT INTO isbasedon (materialname, url, educationalmaterialid) VALUES ($1,$2,$3) ON CONFLICT (materialname, educationalmaterialid) DO UPDATE SET url = $2 RETURNING id',
-          [external.name, external.url, emid]
-        )
-        for (const author of external.author) {
-          await t.none('INSERT INTO isbasedonauthor (authorname, isbasedonid) VALUES ($1,$2)', [
-            author,
-            inserted.id
-          ])
-        }
-      }
-
-      const alignmentObjectArr = metadata.alignmentObjects
-      if (!alignmentObjectArr || alignmentObjectArr.length === 0) {
-        await t.none('DELETE FROM alignmentobject WHERE educationalmaterialid = $1', [emid])
-      } else {
-        const existing = (await t.any(
-          'SELECT * FROM alignmentobject WHERE educationalmaterialid = $1',
-          [emid]
-        )) as AlignmentRow[]
-        const stale = existing.filter(
-          (row) =>
-            !alignmentObjectArr.some(
-              (a) =>
-                row.alignmenttype === a.alignmentType &&
-                row.objectkey === a.key &&
-                row.source === a.source
-            )
-        )
-        for (const row of stale) {
-          await t.none('DELETE FROM alignmentobject WHERE id = $1', [row.id])
-        }
-        const columns = new pgp.helpers.ColumnSet(
-          [
-            'alignmenttype',
-            'targetname',
-            'source',
-            'educationalmaterialid',
-            'objectkey',
-            'educationalframework',
-            'targeturl'
-          ],
-          { table: 'alignmentobject' }
-        )
-        const values = alignmentObjectArr.map((element) => ({
-          alignmenttype: element.alignmentType,
-          targetname: element.targetName,
-          source: element.source,
-          educationalmaterialid: emid,
-          objectkey: element.key,
-          educationalframework: element.educationalFramework || '',
-          targeturl: element.targetUrl
-        }))
-        await t.none(
-          pgp.helpers.insert(values, columns) +
-            ' ON CONFLICT ON CONSTRAINT constraint_alignmentobject DO UPDATE SET educationalframework = excluded.educationalframework'
-        )
-      }
-      await t.none('DELETE FROM author WHERE educationalmaterialid = $1', [emid])
-      for (const element of metadata.authors ?? []) {
-        await t.none(
-          'INSERT INTO author (authorname, organization, educationalmaterialid, organizationkey) VALUES ($1, $2, $3, $4)',
-          [
-            element.author || '',
-            element.organization ? element.organization.value : '',
-            emid,
-            element.organization ? element.organization.key : ''
-          ]
-        )
-      }
-
-      // File details
-      if (metadata.fileDetails) {
-        for (const element of metadata.fileDetails) {
-          await insertDataToDisplayName(t, emid, element.id, element)
-          await t.none(
-            'UPDATE material SET materiallanguagekey = $1 WHERE id = $2 AND educationalmaterialid = $3',
-            [element.language, element.id, emid]
-          )
-          if (element.link) {
-            await t.none(
-              'UPDATE material SET link = $1 WHERE id = $2 AND educationalmaterialid = $3',
-              [element.link, element.id, emid]
-            )
-          }
-        }
-      }
-      await syncKeyedRows(
-        t,
-        {
-          table: 'accessibilityfeature',
-          keyColumn: 'accessibilityfeaturekey',
-          valueColumn: 'value',
-          updateOnConflict: false
-        },
-        emid,
-        metadata.accessibilityFeatures
+    )
+    for (const element of metadata.materials) {
+      await t.none(
+        'INSERT INTO versioncomposition (educationalmaterialid, materialid, publishedat, priority) SELECT $1, $2, now()::timestamp(3), $3 WHERE EXISTS (SELECT 1 FROM material WHERE id = $2 AND educationalmaterialid = $1)',
+        [emid, element.materialId, element.priority]
       )
-      await syncKeyedRows(
-        t,
-        {
-          table: 'accessibilityhazard',
-          keyColumn: 'accessibilityhazardkey',
-          valueColumn: 'value',
-          updateOnConflict: false
-        },
-        emid,
-        metadata.accessibilityHazards
+      await t.none(
+        'INSERT INTO attachmentversioncomposition (versioneducationalmaterialid, versionmaterialid, versionpublishedat, attachmentid) SELECT $1, $2, now()::timestamp(3), id FROM attachment WHERE materialid = $2 AND id = ANY($3::bigint[])',
+        [emid, element.materialId, element.attachments ?? []]
       )
-      await syncKeyedRows(
-        t,
-        {
-          table: 'educationallevel',
-          keyColumn: 'educationallevelkey',
-          valueColumn: 'value',
-          updateOnConflict: false
-        },
-        emid,
-        metadata.educationalLevels
-      )
-      if (metadata.attachmentDetails) {
-        for (const element of metadata.attachmentDetails) {
-          await t.none(
-            'update attachment set kind = $1, defaultfile = $2, label = $3, srclang = $4 where (id = $5 ' +
-              'and (select educationalmaterialid from material where id = (select materialid from attachment where id = $5)) = $6)',
-            [element.kind, element.default, element.label, element.lang, element.id, emid]
-          )
-        }
-      }
-
-      if (metadata.isVersioned) {
-        if (metadata.materials) {
-          await t.none(
-            'UPDATE educationalmaterial SET publishedat = now() WHERE id = $1 AND publishedat IS NULL;',
-            [emid]
-          )
-          const publishedat = versionSchema.parse(
-            await t.one(
-              'INSERT INTO educationalmaterialversion (educationalmaterialid, publishedat) values ($1, now()::timestamp(3)) returning publishedat;',
-              [emid]
-            )
-          )
-          for (const element of metadata.materials) {
-            await t.none(
-              'INSERT INTO versioncomposition (educationalmaterialid, materialid, publishedat, priority) select $1,$2,now()::timestamp(3),$3 where exists (select * from material where id = $2 and educationalmaterialid = $1)',
-              [emid, element.materialId, element.priority]
-            )
-            if (element.attachments) {
-              for (const att of element.attachments) {
-                await t.none(
-                  'INSERT INTO attachmentversioncomposition (versioneducationalmaterialid, versionmaterialid, versionpublishedat, attachmentid) select $1,$2,now()::timestamp(3),$3 where exists (select * from attachment where id = $3 and materialid = $2)',
-                  [emid, element.materialId, att]
-                )
-              }
-            }
-          }
-          return publishedat
-        }
-      } else if (metadata.materials) {
-        for (const element of metadata.materials) {
-          await t.none(
-            'UPDATE versioncomposition SET priority = $3 WHERE educationalmaterialid = $1 and materialid = $2 and publishedat = (select max(publishedat) from versioncomposition where educationalmaterialid = $1)',
-            [emid, element.materialId, element.priority]
-          )
-        }
-      }
-
-      return undefined
-    })
-    .catch((err: Error) => {
-      log.error(err)
-      throw err
-    })
+    }
+    return version
+  })
 }
 
 export const updateEduMaterialVersionURN = async (
