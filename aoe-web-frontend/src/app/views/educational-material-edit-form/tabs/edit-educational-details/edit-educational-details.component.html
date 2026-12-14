@@ -349,6 +349,7 @@
     <!--/preparatory education-->
     @if (hasUpperSecondarySchool) {
       <h3>{{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.title" | translate }}</h3>
+      @if (!newMaterialForm) {
       <div class="form-group">
         <div class="form-check">
           <input
@@ -372,6 +373,7 @@
           </label>
         </div>
       </div>
+      }
       @if (currentUpperSecondarySchoolSelected.value === true) {
         <h4>
           {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.selection.current" | translate }}

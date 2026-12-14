@@ -32,6 +32,7 @@ import {
 } from '@shared/shared.module'
 import { KoodistoService } from '@services/koodisto.service'
 import { educationalLevelKeys } from '@constants/educational-level-keys'
+import { FeatureService } from '@services/feature.service'
 import { validatorParams } from '@constants/validator-params'
 import { EducationalMaterialForm } from '@models/educational-material-form'
 import { EducationalLevel } from '@models/koodisto/educational-level'
@@ -115,6 +116,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
   hasPreparatoryEducation = false
   hasPreparatoryEducationSubjects = false
   hasUpperSecondarySchool = false
+  newMaterialForm = false
   hasUpperSecondarySchoolSubjectsOld = false
   hasUpperSecondarySchoolSubjectsNew = false
   hasUpperSecondarySchoolModulesNew = false
@@ -140,11 +142,18 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
     private translate: TranslateService,
     private koodistoService: KoodistoService,
     private router: Router,
-    private titleService: Title
+    private titleService: Title,
+    private featureService: FeatureService
   ) {}
 
   ngOnInit(): void {
     this.setTitle()
+    this.featureService.newMaterialForm$.subscribe((enabled) => {
+      this.newMaterialForm = enabled
+      if (enabled) {
+        this.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
+      }
+    })
 
     this.form = this.fb.group({
       educationalLevels: this.fb.control(null),
@@ -567,6 +576,10 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
     this.hasUpperSecondarySchool =
       value.filter((e: any) => educationalLevelKeys.upperSecondary.includes(e.key)).length > 0
 
+    if (this.newMaterialForm) {
+      this.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
+    }
+
     this.hasVocationalEducation =
       value.filter((e: any) => educationalLevelKeys.vocational.includes(e.key)).length > 0
 
@@ -706,6 +719,74 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
   }
 
   saveData(): void {
+    if (this.newMaterialForm) {
+      if (!this.hasEarlyChildhoodEducation) {
+        this.form.patchValue({
+          earlyChildhoodEducationSubjects: [],
+          earlyChildhoodEducationObjectives: [],
+          suitsAllEarlyChildhoodSubjects: false
+        })
+      }
+      if (!this.hasPrePrimaryEducation) {
+        this.form.patchValue({
+          prePrimaryEducationSubjects: [],
+          prePrimaryEducationObjectives: [],
+          suitsAllPrePrimarySubjects: false
+        })
+      }
+      if (!this.hasBasicStudies) {
+        this.form.patchValue({
+          basicStudySubjects: [],
+          basicStudyObjectives: [],
+          basicStudyContents: [],
+          suitsAllBasicStudySubjects: false
+        })
+      }
+      if (!this.hasPreparatoryEducation) {
+        this.form.patchValue({
+          preparatoryEducationSubjects: [],
+          preparatoryEducationObjectives: []
+        })
+      }
+      if (!this.hasUpperSecondarySchool) {
+        this.form.patchValue({
+          upperSecondarySchoolSubjectsOld: [],
+          upperSecondarySchoolCoursesOld: [],
+          upperSecondarySchoolObjectives: [],
+          suitsAllUpperSecondarySubjects: false,
+          upperSecondarySchoolSubjectsNew: [],
+          upperSecondarySchoolModulesNew: [],
+          upperSecondarySchoolObjectivesNew: [],
+          upperSecondarySchoolContentsNew: [],
+          suitsAllUpperSecondarySubjectsNew: false
+        })
+      }
+      if (!this.hasVocationalEducation) {
+        this.form.patchValue({
+          vocationalDegrees: [],
+          furtherVocationalQualifications: [],
+          specialistVocationalQualifications: [],
+          vocationalUnits: [],
+          vocationalRequirements: [],
+          vocationalCommonUnits: [],
+          suitsAllVocationalDegrees: false
+        })
+      }
+      if (!this.hasSelfMotivatedEducation) {
+        this.form.patchValue({
+          selfMotivatedEducationSubjects: [],
+          selfMotivatedEducationObjectives: [],
+          suitsAllSelfMotivatedSubjects: false
+        })
+      }
+      if (!this.hasHigherEducation) {
+        this.form.patchValue({
+          branchesOfScience: [],
+          scienceBranchObjectives: [],
+          suitsAllBranches: false
+        })
+      }
+    }
     const changedMaterial: EducationalMaterialForm =
       this.materialService.getEducationalMaterialEditForm() ?? this.material
     changedMaterial.educationalLevels = this.educationalLevelsCtrl.value

@@ -19,6 +19,7 @@ import { Subscription } from 'rxjs'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 
 import { storageKeys } from '@constants/storage-keys'
+import { FeatureService } from '@services/feature.service'
 import {
   addEarlyChildhoodEducationSubject,
   addEarlyChildhoodEducationObjective,
@@ -78,6 +79,7 @@ export class EducationalDetailsComponent implements OnInit, OnDestroy {
   hasPreparatoryEducation = false
   hasPreparatoryEducationSubjects = false
   hasUpperSecondarySchool = false
+  newMaterialForm = false
   hasUpperSecondarySchoolSubjectsOld = false
   hasUpperSecondarySchoolSubjectsNew = false
   hasUpperSecondarySchoolModulesNew = false
@@ -143,11 +145,13 @@ export class EducationalDetailsComponent implements OnInit, OnDestroy {
     private koodistoProxySvc: KoodistoService,
     private translate: TranslateService,
     private router: Router,
-    private titleService: Title
+    private titleService: Title,
+    private featureService: FeatureService
   ) {}
 
   ngOnInit(): void {
     this.setTitle()
+    this.featureService.newMaterialForm$.subscribe((enabled) => (this.newMaterialForm = enabled))
 
     this.translate.onLangChange.subscribe((event: LangChangeEvent) => {
       this.lang = event.lang
@@ -1003,6 +1007,74 @@ export class EducationalDetailsComponent implements OnInit, OnDestroy {
   }
 
   saveData(): void {
+    if (this.newMaterialForm) {
+      if (!this.hasEarlyChildhoodEducation) {
+        this.form.patchValue({
+          earlyChildhoodEducationSubjects: [],
+          earlyChildhoodEducationObjectives: [],
+          suitsAllEarlyChildhoodSubjects: false
+        })
+      }
+      if (!this.hasPrePrimaryEducation) {
+        this.form.patchValue({
+          prePrimaryEducationSubjects: [],
+          prePrimaryEducationObjectives: [],
+          suitsAllPrePrimarySubjects: false
+        })
+      }
+      if (!this.hasBasicStudies) {
+        this.form.patchValue({
+          basicStudySubjects: [],
+          basicStudyObjectives: [],
+          basicStudyContents: [],
+          suitsAllBasicStudySubjects: false
+        })
+      }
+      if (!this.hasPreparatoryEducation) {
+        this.form.patchValue({
+          preparatoryEducationSubjects: [],
+          preparatoryEducationObjectives: []
+        })
+      }
+      if (!this.hasUpperSecondarySchool) {
+        this.form.patchValue({
+          upperSecondarySchoolSubjectsOld: [],
+          upperSecondarySchoolCoursesOld: [],
+          upperSecondarySchoolObjectives: [],
+          suitsAllUpperSecondarySubjects: false,
+          upperSecondarySchoolSubjectsNew: [],
+          upperSecondarySchoolModulesNew: [],
+          upperSecondarySchoolObjectivesNew: [],
+          upperSecondarySchoolContentsNew: [],
+          suitsAllUpperSecondarySubjectsNew: false
+        })
+      }
+      if (!this.hasVocationalEducation) {
+        this.form.patchValue({
+          vocationalDegrees: [],
+          furtherVocationalQualifications: [],
+          specialistVocationalQualifications: [],
+          vocationalUnits: [],
+          vocationalRequirements: [],
+          vocationalCommonUnits: [],
+          suitsAllVocationalDegrees: false
+        })
+      }
+      if (!this.hasSelfMotivatedEducation) {
+        this.form.patchValue({
+          selfMotivatedEducationSubjects: [],
+          selfMotivatedEducationObjectives: [],
+          suitsAllSelfMotivatedSubjects: false
+        })
+      }
+      if (!this.hasHigherEducation) {
+        this.form.patchValue({
+          branchesOfScience: [],
+          scienceBranchObjectives: [],
+          suitsAllBranches: false
+        })
+      }
+    }
     if (this.earlyChildhoodEducationSubjects.value) {
       this.earlyChildhoodEducationSubjects.value.forEach((subject: AlignmentObjectExtended) => {
         const earlyChildhoodEducationFramework = this.earlyChildhoodEducationFramework.value
