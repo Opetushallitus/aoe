@@ -38,12 +38,8 @@ export const KNOWN_ISSUES: Record<string, string[]> = {
     'aria-progressbar-name', // TODO(a11y): ngx-bootstrap progress bar has no accessible name (no aria API) — file ticket
     'color-contrast' // TODO(a11y): step-indicator links have insufficient color contrast — file ticket
   ],
-  'UusiMateriaali:errors|desktop': [
-    'color-contrast' // TODO(a11y): .invalid-feedback > div error message text has insufficient color contrast against white background — file ticket
-  ],
-  'MuokkaaMateriaalia:tiedostot|desktop': [
-    'color-contrast' // TODO(a11y): .btn-danger "Poista" button has insufficient color contrast (2.85 vs 4.5:1) — file ticket
-  ],
+  'UusiMateriaali:errors|desktop': [],
+  'MuokkaaMateriaalia:tiedostot|desktop': [],
   'MuokkaaMateriaalia:perustiedot|desktop': [
     'aria-progressbar-name', // TODO(a11y): ngx-bootstrap progress bar has no accessible name (no aria API) — file ticket
     'color-contrast' // TODO(a11y): step-indicator links have insufficient color contrast — file ticket
@@ -70,9 +66,7 @@ export const KNOWN_ISSUES: Record<string, string[]> = {
   ],
   'MuokkaaKokoelmaa:muokkaus|desktop': [],
   'MuokkaaKokoelmaa:esikatselu|desktop': [],
-  'MuokkaaKokoelmaa:errors|desktop': [
-    'color-contrast' // TODO(a11y): span.bg-danger "Pakollinen" badge has insufficient color contrast (2.85 vs 4.5:1, #ffffff on #f86c6b) — file ticket
-  ],
+  'MuokkaaKokoelmaa:errors|desktop': [],
   'UusiMateriaali:esikatselu|desktop': [
     'aria-progressbar-name', // TODO(a11y): ngx-bootstrap progress bar has no accessible name (no aria API) — file ticket
     'color-contrast' // TODO(a11y): step-indicator links have insufficient color contrast — file ticket
