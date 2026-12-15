@@ -1,0 +1,8 @@
+language js
+
+JsParameters(items=[..., $last]) where {
+  $last <: JsFormalParameter(type_annotation=TsTypeAnnotation(ty=$union)),
+  $union <: TsUnionType(types=$types),
+  $types <: some TsUndefinedType(),
+  register_diagnostic(span=$union, message="Make the parameter optional (name?: T) instead of adding | undefined to its type.")
+}

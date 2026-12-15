@@ -298,29 +298,27 @@ export class MaterialService {
         if (JSON.stringify(material) === '{}') {
           this.material$$.next(material)
         } else {
-          const alignmentObjects: AlignmentObjectExtended[] = material.educationalAlignment
-            // eslint-disable-next-line max-len
-            .map(
-              ({
-                objectkey,
-                source,
-                alignmenttype,
-                educationalframework,
-                targetname
-              }): {
-                alignmentType: any
-                educationalFramework: any
-                key: any
-                source: any
-                targetName: any
-              } => ({
-                key: objectkey,
-                source: source,
-                alignmentType: alignmenttype,
-                educationalFramework: educationalframework,
-                targetName: targetname
-              })
-            )
+          const alignmentObjects: AlignmentObjectExtended[] = material.educationalAlignment.map(
+            ({
+              objectkey,
+              source,
+              alignmenttype,
+              educationalframework,
+              targetname
+            }): {
+              alignmentType: any
+              educationalFramework: any
+              key: any
+              source: any
+              targetName: any
+            } => ({
+              key: objectkey,
+              source: source,
+              alignmentType: alignmenttype,
+              educationalFramework: educationalframework,
+              targetName: targetname
+            })
+          )
           const materials = material.materials.map((m) => ({
             id: m.id,
             language: m.language,
@@ -931,7 +929,6 @@ export class MaterialService {
               }))
 
             const upperSecondaryCoursesOld = educationalMaterial.educationalAlignment
-              // eslint-disable-next-line max-len
               .filter(
                 (alignment) =>
                   alignment.source === koodistoSources.upperSecondaryCoursesOld ||
@@ -969,7 +966,6 @@ export class MaterialService {
               }))
 
             const vocationalRequirements = educationalMaterial.educationalAlignment
-              // eslint-disable-next-line max-len
               .filter(
                 (alignment) =>
                   alignment.source === koodistoSources.vocationalRequirements ||
@@ -1070,7 +1066,6 @@ export class MaterialService {
                   targetName: alignment.targetname,
                   targetUrl: alignment.targeturl
                 })),
-              // eslint-disable-next-line max-len
               earlyChildhoodEducationFramework:
                 earlyChildhoodEducationSubjects.length > 0 &&
                 earlyChildhoodEducationSubjects[0].educationalFramework

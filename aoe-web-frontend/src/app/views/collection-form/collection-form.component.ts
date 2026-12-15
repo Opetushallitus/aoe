@@ -97,7 +97,6 @@ export class CollectionFormComponent implements OnInit, OnDestroy {
 
         if (JSON.stringify(collection) === '{}') {
           // @todo: replace with translation strings
-          // eslint-disable-next-line max-len
           this.toastr.error(this.noPermissionMessage, this.noPermissionTitle)
 
           return this.router.navigate(['/etusivu'])

@@ -1,5 +1,3 @@
-/* eslint-disable max-len */
-
 /**
  * Frequently Asked Questions mock
  */

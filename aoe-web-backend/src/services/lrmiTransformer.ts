@@ -17,7 +17,7 @@ export type LrmiRecord = {
   dc: Record<string, unknown>
 }
 
-const isExpired = (s: string | null | undefined): boolean => {
+const isExpired = (s?: string | null): boolean => {
   if (!s) {
     return false
   }

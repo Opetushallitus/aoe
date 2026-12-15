@@ -20,8 +20,8 @@ export function buildXml(obj: unknown): string {
 }
 
 export function toOaiDate(value: Date): string
-export function toOaiDate(value: string | null | undefined): string | undefined
-export function toOaiDate(value: string | Date | null | undefined): string | undefined {
+export function toOaiDate(value?: string | null): string | undefined
+export function toOaiDate(value?: string | Date | null): string | undefined {
   if (!value) {
     return undefined
   }

@@ -495,8 +495,7 @@ const competenceGroup: Record<EPerusteetLang, string> = {
   sv: 'Mångsidiga kompetensområden'
 }
 
-const withoutTags = (text: string | undefined): string | undefined =>
-  text ? striptags(text).trim() : text
+const withoutTags = (text?: string): string | undefined => (text ? striptags(text).trim() : text)
 
 export async function setPerusopetuksenOppiaineet(): Promise<void> {
   const subjectList = await getPeruste(basicEducationParams, basicEducationSubjectList)

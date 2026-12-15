@@ -1,5 +1,3 @@
-/* eslint-disable max-len */
-
 import { urls } from '@constants/urls'
 
 /**

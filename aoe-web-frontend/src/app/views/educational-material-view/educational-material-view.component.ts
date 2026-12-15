@@ -8,7 +8,6 @@ import { Material } from '@models/material'
 import { MaterialService } from '@services/material.service'
 import { urls } from '@constants/urls'
 import { BsModalRef, BsModalService, ModalOptions } from 'ngx-bootstrap/modal'
-// eslint-disable-next-line max-len
 import { EducationalMaterialRatingModalComponent } from '@components/educational-material-rating-modal/educational-material-rating-modal.component'
 import { AuthService } from '@services/auth.service'
 import { AddToCollectionModalComponent } from '@components/add-to-collection-modal/add-to-collection-modal.component'
@@ -152,7 +151,6 @@ export class EducationalMaterialViewComponent implements OnInit, OnDestroy {
           this.materialIsArchived = false
 
           // this.downloadUrl = `${urls.backendUrl}/material/file/${this.materialId}`;
-          // eslint-disable-next-line max-len
           this.embedCode = `<iframe src="${urls.frontendUrl}/embed/${this.materialId}/${this.lang}" allow="fullscreen" width="720" height="360"></iframe>`
 
           this.updateMaterialName()

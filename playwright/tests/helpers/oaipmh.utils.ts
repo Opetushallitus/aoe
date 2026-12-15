@@ -51,7 +51,7 @@ export const envelope = (parsed: XmlNode): XmlNode => {
   return root
 }
 
-export const attrs = (node: XmlNode | undefined): Record<string, string> => node?.$ || {}
+export const attrs = (node?: XmlNode): Record<string, string> => node?.$ || {}
 
 export const text = (node: unknown): string => {
   if (typeof node === 'string') {

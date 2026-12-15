@@ -114,7 +114,6 @@
       "enabled": false
     },
     "packageManager": "npm",
-    "analytics": false,
-    "schematicCollections": ["@angular-eslint/schematics"]
+    "analytics": false
   }
 }

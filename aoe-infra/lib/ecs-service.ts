@@ -57,7 +57,6 @@ import {
 interface EcsServiceStackProps extends StackProps {
   environment: string
   // Allow any in this case, since we don't want to explicitely type json data
-  /* eslint-disable  @typescript-eslint/no-explicit-any */
   env_vars: any
   cluster: ICluster
   vpc: IVpc

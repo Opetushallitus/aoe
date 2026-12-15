@@ -1,6 +1,5 @@
 import { AccessibilityTable } from '@models/mocks/accessibility-table'
 
-/* eslint-disable max-len */
 export const Accessibility: AccessibilityTable = {
   fi: [
     {

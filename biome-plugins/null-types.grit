@@ -1,0 +1,13 @@
+language js
+
+or {
+  JsFormalParameter(type_annotation=TsTypeAnnotation(ty=$union)),
+  TsReturnTypeAnnotation(ty=$union),
+  JsPropertyClassMember(property_annotation=$annotation),
+  TsPropertySignatureTypeMember(type_annotation=TsTypeAnnotation(ty=$union))
+} where {
+  or { $union <: TsUnionType(), $annotation <: contains TsTypeAnnotation(ty=$union) },
+  $union <: TsUnionType(types=$types),
+  $types <: some TsNullLiteralType(),
+  register_diagnostic(span=$union, message="Avoid null in types; use an optional property or parameter or an empty value instead.", severity="warn")
+}

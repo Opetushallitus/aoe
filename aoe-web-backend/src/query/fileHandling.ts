@@ -387,7 +387,7 @@ export const uploadFileToMaterial = async (
 async function extractUploadedPreview(
   file: MulterFile,
   recordId: string | null,
-  fileKey: string | undefined
+  fileKey?: string
 ): Promise<void> {
   const kind = previewKindOf(file.originalname, file.mimetype)
   if (!recordId || !fileKey || !kind) {
