@@ -58,7 +58,8 @@ export const publishCheck = (
       description: requiredIf(newForm, text),
       files: items,
       pendingFiles: z.undefined().optional(),
-      authors: items,
+      // Flag off only needs an author row, as before; the old form leaves an empty name as null.
+      authors: newForm ? z.array(z.object({ author: filled.optional() })).nonempty() : items,
       keywords: items,
       learningResourceTypes: items,
       educationalLevels: items,

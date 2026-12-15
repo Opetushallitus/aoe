@@ -1,4 +1,4 @@
-@if (material) {
+@if (form) {
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
     <h2>{{ "forms.educationalResource.nav.educationalDetails" | translate }}</h2>
     <div class="form-group">
@@ -20,6 +20,7 @@
         <ng-template ng-optgroup-tmp let-item="item">{{ item.value }}</ng-template>
         <ng-template ng-option-tmp let-item="item">{{ item.value }}</ng-template>
       </ng-select>
+      <app-field-errors [control]="form.controls.educationalLevels" [submitted]="submitted" [missing]="missing.educationalLevels" />
     </div>
     <!--/educational levels-->
     @if (hasEarlyChildhoodEducation) {
@@ -86,28 +87,9 @@
           formControlName="earlyChildhoodEducationFramework"
         [ngClass]="{
           'is-invalid':
-            earlyChildhoodEducationFrameworkCtrl.invalid &&
-            (earlyChildhoodEducationFrameworkCtrl.dirty || earlyChildhoodEducationFrameworkCtrl.touched || submitted)
+            showErrors(form.controls.earlyChildhoodEducationFramework)
         }" />
-        @if (
-          earlyChildhoodEducationFrameworkCtrl.invalid &&
-          (earlyChildhoodEducationFrameworkCtrl.dirty || earlyChildhoodEducationFrameworkCtrl.touched || submitted)
-          ) {
-          <div
-            class="invalid-feedback">
-            @if (earlyChildhoodEducationFrameworkCtrl.errors.invalidCharacters) {
-              <div>
-                {{ "forms.errors.textInput.characters" | translate }}
-              </div>
-            }
-            @if (earlyChildhoodEducationFrameworkCtrl.errors.maxlength) {
-              <div>
-                {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                earlyChildhoodEducationFrameworkCtrl.errors.maxlength.requiredLength } }}
-              </div>
-            }
-          </div>
-        }
+        <app-field-errors [control]="form.controls.earlyChildhoodEducationFramework" [submitted]="submitted" />
       </div>
     }
     <!--/early childhood education-->
@@ -175,28 +157,9 @@
           formControlName="prePrimaryEducationFramework"
         [ngClass]="{
           'is-invalid':
-            prePrimaryEducationFrameworkCtrl.invalid &&
-            (prePrimaryEducationFrameworkCtrl.dirty || prePrimaryEducationFrameworkCtrl.touched || submitted)
+            showErrors(form.controls.prePrimaryEducationFramework)
         }" />
-        @if (
-          prePrimaryEducationFrameworkCtrl.invalid &&
-          (prePrimaryEducationFrameworkCtrl.dirty || prePrimaryEducationFrameworkCtrl.touched || submitted)
-          ) {
-          <div
-            class="invalid-feedback">
-            @if (prePrimaryEducationFrameworkCtrl.errors.invalidCharacters) {
-              <div>
-                {{ "forms.errors.textInput.characters" | translate }}
-              </div>
-            }
-            @if (prePrimaryEducationFrameworkCtrl.errors.maxlength) {
-              <div>
-                {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                prePrimaryEducationFrameworkCtrl.errors.maxlength.requiredLength } }}
-              </div>
-            }
-          </div>
-        }
+        <app-field-errors [control]="form.controls.prePrimaryEducationFramework" [submitted]="submitted" />
       </div>
     }
     <!--/pre-primary education-->
@@ -245,28 +208,9 @@
             formControlName="basicStudyFramework"
           [ngClass]="{
             'is-invalid':
-              basicStudyFrameworkCtrl.invalid &&
-              (basicStudyFrameworkCtrl.dirty || basicStudyFrameworkCtrl.touched || submitted)
+              showErrors(form.controls.basicStudyFramework)
           }" />
-          @if (
-            basicStudyFrameworkCtrl.invalid &&
-            (basicStudyFrameworkCtrl.dirty || basicStudyFrameworkCtrl.touched || submitted)
-            ) {
-            <div
-              class="invalid-feedback">
-              @if (basicStudyFrameworkCtrl.errors.invalidCharacters) {
-                <div>
-                  {{ "forms.errors.textInput.characters" | translate }}
-                </div>
-              }
-              @if (basicStudyFrameworkCtrl.errors.maxlength) {
-                <div>
-                  {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                  basicStudyFrameworkCtrl.errors.maxlength.requiredLength } }}
-                </div>
-              }
-            </div>
-          }
+          <app-field-errors [control]="form.controls.basicStudyFramework" [submitted]="submitted" />
         </div>
         <!--/basic education framework-->
         <div class="form-group">
@@ -286,6 +230,7 @@
             <ng-template ng-optgroup-tmp let-item="item">{{ item.parent }}</ng-template>
             <ng-template ng-option-tmp let-item="item">{{ item.targetName }}</ng-template>
           </ng-select>
+          <app-field-errors [control]="form.controls.basicStudyObjectives" [submitted]="submitted" [missing]="missing.basicStudyObjectives" />
         </div>
         <!--/basic education objectives-->
         <div class="form-group">
@@ -305,6 +250,7 @@
             <ng-template ng-optgroup-tmp let-item="item">{{ item.parent }}</ng-template>
             <ng-template ng-option-tmp let-item="item">{{ item.targetName }}</ng-template>
           </ng-select>
+          <app-field-errors [control]="form.controls.basicStudyContents" [submitted]="submitted" [missing]="missing.basicStudyContents" />
         </div>
         <!--/basic education contents-->
       }
@@ -374,7 +320,7 @@
         </div>
       </div>
       }
-      @if (currentUpperSecondarySchoolSelected.value === true) {
+      @if (form.controls.currentUpperSecondarySchoolSelected.value === true) {
         <h4>
           {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.selection.current" | translate }}
         </h4>
@@ -398,7 +344,7 @@
           </ng-select>
         </div>
         <!--upperSecondarySubjectsOld-->
-        @if (upperSecondarySchoolCoursesOld?.length > 0 || upperSecondarySchoolCoursesOldCtrl.value?.length > 0) {
+        @if (upperSecondarySchoolCoursesOld?.length > 0 || form.controls.upperSecondarySchoolCoursesOld.value?.length > 0) {
           <div class="form-group">
             <label for="upperSecondarySchoolCoursesOld">
               {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.inputs.subjects.label" |
@@ -457,32 +403,13 @@
             formControlName="upperSecondarySchoolFramework"
           [ngClass]="{
             'is-invalid':
-              upperSecondarySchoolFrameworkCtrl.invalid &&
-              (upperSecondarySchoolFrameworkCtrl.dirty || upperSecondarySchoolFrameworkCtrl.touched || submitted)
+              showErrors(form.controls.upperSecondarySchoolFramework)
           }" />
-          @if (
-            upperSecondarySchoolFrameworkCtrl.invalid &&
-            (upperSecondarySchoolFrameworkCtrl.dirty || upperSecondarySchoolFrameworkCtrl.touched || submitted)
-            ) {
-            <div
-              class="invalid-feedback">
-              @if (upperSecondarySchoolFrameworkCtrl.errors.invalidCharacters) {
-                <div>
-                  {{ "forms.errors.textInput.characters" | translate }}
-                </div>
-              }
-              @if (upperSecondarySchoolFrameworkCtrl.errors.maxlength) {
-                <div>
-                  {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                  upperSecondarySchoolFrameworkCtrl.errors.maxlength.requiredLength } }}
-                </div>
-              }
-            </div>
-          }
+          <app-field-errors [control]="form.controls.upperSecondarySchoolFramework" [submitted]="submitted" />
         </div>
       }
       <!--/upper secondary school (current)-->
-      @if (newUpperSecondarySchoolSelected.value === true) {
+      @if (form.controls.newUpperSecondarySchoolSelected.value === true) {
         <h4>
           {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.selection.new" | translate }}
         </h4>
@@ -533,6 +460,7 @@
               labelForId="upperSecondarySchoolModulesNew"
               formControlName="upperSecondarySchoolModulesNew"
             (change)="upperSecondarySchoolModulesNewChange($event)"></ng-select>
+            <app-field-errors [control]="form.controls.upperSecondarySchoolModulesNew" [submitted]="submitted" [missing]="missing.upperSecondarySchoolModulesNew" />
           </div>
           @if (upperSecondarySchoolObjectivesNew?.length > 0) {
             <div class="form-group">
@@ -550,6 +478,7 @@
                 id="upperSecondarySchoolObjectivesNew"
                 labelForId="upperSecondarySchoolObjectivesNew"
               formControlName="upperSecondarySchoolObjectivesNew"></ng-select>
+              <app-field-errors [control]="form.controls.upperSecondarySchoolObjectivesNew" [submitted]="submitted" [missing]="missing.upperSecondarySchoolObjectivesNew" />
             </div>
           }
           @if (upperSecondarySchoolContentsNew?.length > 0) {
@@ -568,6 +497,7 @@
                 id="upperSecondarySchoolContentsNew"
                 labelForId="upperSecondarySchoolContentsNew"
               formControlName="upperSecondarySchoolContentsNew"></ng-select>
+              <app-field-errors [control]="form.controls.upperSecondarySchoolContentsNew" [submitted]="submitted" [missing]="missing.upperSecondarySchoolContentsNew" />
             </div>
           }
           <div class="form-group">
@@ -583,27 +513,9 @@
               formControlName="newUpperSecondarySchoolFramework"
               [ngClass]="{
                 'is-invalid':
-                  newUpperSecondarySchoolFrameworkCtrl.invalid &&
-                  (newUpperSecondarySchoolFrameworkCtrl.dirty || newUpperSecondarySchoolFrameworkCtrl.touched || submitted)
+                  showErrors(form.controls.newUpperSecondarySchoolFramework)
               }" />
-            @if (
-              newUpperSecondarySchoolFrameworkCtrl.invalid &&
-              (newUpperSecondarySchoolFrameworkCtrl.dirty || newUpperSecondarySchoolFrameworkCtrl.touched || submitted)
-              ) {
-              <div class="invalid-feedback">
-                @if (newUpperSecondarySchoolFrameworkCtrl.errors.invalidCharacters) {
-                  <div>
-                    {{ "forms.errors.textInput.characters" | translate }}
-                  </div>
-                }
-                @if (newUpperSecondarySchoolFrameworkCtrl.errors.maxlength) {
-                  <div>
-                    {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                    newUpperSecondarySchoolFrameworkCtrl.errors.maxlength.requiredLength } }}
-                  </div>
-                }
-              </div>
-            }
+            <app-field-errors [control]="form.controls.newUpperSecondarySchoolFramework" [submitted]="submitted" />
           </div>
         }
       }
@@ -735,28 +647,9 @@
           formControlName="vocationalEducationFramework"
         [ngClass]="{
           'is-invalid':
-            vocationalEducationFrameworkCtrl.invalid &&
-            (vocationalEducationFrameworkCtrl.dirty || vocationalEducationFrameworkCtrl.touched || submitted)
+            showErrors(form.controls.vocationalEducationFramework)
         }" />
-        @if (
-          vocationalEducationFrameworkCtrl.invalid &&
-          (vocationalEducationFrameworkCtrl.dirty || vocationalEducationFrameworkCtrl.touched || submitted)
-          ) {
-          <div
-            class="invalid-feedback">
-            @if (vocationalEducationFrameworkCtrl.errors.invalidCharacters) {
-              <div>
-                {{ "forms.errors.textInput.characters" | translate }}
-              </div>
-            }
-            @if (vocationalEducationFrameworkCtrl.errors.maxlength) {
-              <div>
-                {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                vocationalEducationFrameworkCtrl.errors.maxlength.requiredLength } }}
-              </div>
-            }
-          </div>
-        }
+        <app-field-errors [control]="form.controls.vocationalEducationFramework" [submitted]="submitted" />
       </div>
     }
     <!--/vocational education-->
@@ -875,28 +768,9 @@
           formControlName="higherEducationFramework"
         [ngClass]="{
           'is-invalid':
-            higherEducationFrameworkCtrl.invalid &&
-            (higherEducationFrameworkCtrl.dirty || higherEducationFrameworkCtrl.touched || submitted)
+            showErrors(form.controls.higherEducationFramework)
         }" />
-        @if (
-          higherEducationFrameworkCtrl.invalid &&
-          (higherEducationFrameworkCtrl.dirty || higherEducationFrameworkCtrl.touched || submitted)
-          ) {
-          <div
-            class="invalid-feedback">
-            @if (higherEducationFrameworkCtrl.errors.invalidCharacters) {
-              <div>
-                {{ "forms.errors.textInput.characters" | translate }}
-              </div>
-            }
-            @if (higherEducationFrameworkCtrl.errors.maxlength) {
-              <div>
-                {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                higherEducationFrameworkCtrl.errors.maxlength.requiredLength } }}
-              </div>
-            }
-          </div>
-        }
+        <app-field-errors [control]="form.controls.higherEducationFramework" [submitted]="submitted" />
       </div>
     }
     <!--/higher education-->

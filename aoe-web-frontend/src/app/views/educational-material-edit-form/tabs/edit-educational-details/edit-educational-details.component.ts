@@ -1,3 +1,5 @@
+import { MaterialFormGroup, shouldShowErrors } from '../../material-form'
+import { FieldErrorsComponent } from '../../field-errors.component'
 import {
   Component,
   EventEmitter,
@@ -7,13 +9,7 @@ import {
   Output,
   ChangeDetectionStrategy
 } from '@angular/core'
-import {
-  FormBuilder,
-  FormControl,
-  FormGroup,
-  Validators,
-  ReactiveFormsModule
-} from '@angular/forms'
+import { AbstractControl, ReactiveFormsModule } from '@angular/forms'
 import { Title } from '@angular/platform-browser'
 import { TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { Router } from '@angular/router'
@@ -27,17 +23,14 @@ import {
   addSelfMotivatedEducationObjective,
   addSelfMotivatedEducationSubject,
   addUpperSecondarySchoolObjective,
-  addVocationalEducationObjective,
-  textInputValidator
+  addVocationalEducationObjective
 } from '@shared/shared.module'
 import { KoodistoService } from '@services/koodisto.service'
 import { educationalLevelKeys } from '@constants/educational-level-keys'
 import { FeatureService } from '@services/feature.service'
-import { validatorParams } from '@constants/validator-params'
-import { EducationalMaterialForm } from '@models/educational-material-form'
+import { PublishCheck, publishCheck } from '../../../../shared/publish-check'
 import { EducationalLevel } from '@models/koodisto/educational-level'
 import { AlignmentObjectExtended } from '@models/alignment-object-extended'
-import { MaterialService } from '@services/material.service'
 import { AlignmentTagDedupeDirective } from '../../../../directives/alignment-tag-dedupe.directive'
 import { FocusRemoverDirective } from '../../../../directives/focus-remover.directive'
 import {
@@ -54,6 +47,7 @@ import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-butto
   styleUrls: ['./edit-educational-details.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    FieldErrorsComponent,
     ReactiveFormsModule,
     AlignmentTagDedupeDirective,
     FocusRemoverDirective,
@@ -66,11 +60,11 @@ import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-butto
   ]
 })
 export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
-  @Input() material: EducationalMaterialForm
+  @Input() form: MaterialFormGroup['controls']['educational']
   @Input() materialId: number
   @Input() tabId: number
-  form: FormGroup
   submitted = false
+  showErrors = (control: AbstractControl) => shouldShowErrors(control, this.submitted)
   educationalLevelSubscription: Subscription
   educationalLevels: EducationalLevel[]
   basicStudySubjectSubscription: Subscription
@@ -137,8 +131,6 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
   @Output() abortEdit: EventEmitter<any> = new EventEmitter()
 
   constructor(
-    private fb: FormBuilder,
-    private materialService: MaterialService,
     private translate: TranslateService,
     private koodistoService: KoodistoService,
     private router: Router,
@@ -148,74 +140,6 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.setTitle()
-    this.form = this.fb.group({
-      educationalLevels: this.fb.control(null),
-      earlyChildhoodEducationSubjects: this.fb.control(null),
-      suitsAllEarlyChildhoodSubjects: this.fb.control(false),
-      earlyChildhoodEducationObjectives: this.fb.control(null),
-      earlyChildhoodEducationFramework: this.fb.control(null, [
-        Validators.maxLength(validatorParams.educationalFramework.maxLength),
-        textInputValidator()
-      ]),
-      prePrimaryEducationSubjects: this.fb.control(null),
-      suitsAllPrePrimarySubjects: this.fb.control(false),
-      prePrimaryEducationObjectives: this.fb.control(null),
-      prePrimaryEducationFramework: this.fb.control(null, [
-        Validators.maxLength(validatorParams.educationalFramework.maxLength),
-        textInputValidator()
-      ]),
-      basicStudySubjects: this.fb.control(null),
-      suitsAllBasicStudySubjects: this.fb.control(false),
-      basicStudyObjectives: this.fb.control(null),
-      basicStudyContents: this.fb.control(null),
-      basicStudyFramework: this.fb.control(null, [
-        Validators.maxLength(validatorParams.educationalFramework.maxLength),
-        textInputValidator()
-      ]),
-      preparatoryEducationSubjects: this.fb.control(null),
-      preparatoryEducationObjectives: this.fb.control(null),
-      currentUpperSecondarySchoolSelected: this.fb.control(false),
-      newUpperSecondarySchoolSelected: this.fb.control(false),
-      upperSecondarySchoolSubjectsOld: this.fb.control(null),
-      upperSecondarySchoolCoursesOld: this.fb.control(null),
-      suitsAllUpperSecondarySubjects: this.fb.control(false),
-      upperSecondarySchoolObjectives: this.fb.control(null),
-      upperSecondarySchoolSubjectsNew: this.fb.control(null),
-      upperSecondarySchoolModulesNew: this.fb.control(null),
-      upperSecondarySchoolObjectivesNew: this.fb.control(null),
-      upperSecondarySchoolContentsNew: this.fb.control(null),
-      suitsAllUpperSecondarySubjectsNew: this.fb.control(false),
-      upperSecondarySchoolFramework: this.fb.control(null, [
-        Validators.maxLength(validatorParams.educationalFramework.maxLength),
-        textInputValidator()
-      ]),
-      newUpperSecondarySchoolFramework: this.fb.control(null, [
-        Validators.maxLength(validatorParams.educationalFramework.maxLength),
-        textInputValidator()
-      ]),
-      vocationalDegrees: this.fb.control(null),
-      suitsAllVocationalDegrees: this.fb.control(false),
-      vocationalUnits: this.fb.control(null),
-      vocationalRequirements: this.fb.control(null),
-      vocationalCommonUnits: this.fb.control(null),
-      vocationalEducationFramework: this.fb.control(null, [
-        Validators.maxLength(validatorParams.educationalFramework.maxLength),
-        textInputValidator()
-      ]),
-      furtherVocationalQualifications: this.fb.control(null),
-      specialistVocationalQualifications: this.fb.control(null),
-      selfMotivatedEducationSubjects: this.fb.control(null),
-      suitsAllSelfMotivatedSubjects: this.fb.control(false),
-      selfMotivatedEducationObjectives: this.fb.control(null),
-      branchesOfScience: this.fb.control(null),
-      suitsAllBranches: this.fb.control(false),
-      scienceBranchObjectives: this.fb.control(null),
-      higherEducationFramework: this.fb.control(null, [
-        Validators.maxLength(validatorParams.educationalFramework.maxLength),
-        textInputValidator()
-      ])
-    })
-
     this.translate.onLangChange.subscribe(() => {
       this.setTitle()
       this.koodistoService.updateEducationalLevels()
@@ -229,57 +153,30 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
       this.koodistoService.updateVocationalCommonUnits()
       this.koodistoService.updateScienceBranches()
     })
-    if (!this.materialService.getEducationalMaterialEditForm()) {
-      this.form.patchValue(this.material)
-    } else {
-      this.form.patchValue(this.materialService.getEducationalMaterialEditForm())
-    }
     this.featureService.newMaterialForm$.subscribe((enabled) => {
       this.newMaterialForm = enabled
       if (enabled) {
-        this.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
+        this.form.controls.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
       }
     })
-    if (this.educationalLevelsCtrl.value && this.educationalLevelsCtrl.value.length > 0) {
-      this.educationalLevelsChange(this.educationalLevelsCtrl.value)
-    }
-    if (this.basicStudySubjectsCtrl.value && this.basicStudySubjectsCtrl.value.length > 0) {
-      this.basicStudySubjectsChange(this.basicStudySubjectsCtrl.value)
-    }
-    if (this.preparatoryEducationSubjectsCtrl.value?.length > 0) {
-      this.preparatoryEducationSubjectsChange(this.preparatoryEducationSubjectsCtrl.value)
-    }
+    // Restore the has* flags and koodisto options for what the material already has; an empty list keeps the defaults.
+    const controls = this.form.controls
+    this.educationalLevelsChange(controls.educationalLevels.value)
+    this.basicStudySubjectsChange(controls.basicStudySubjects.value)
+    this.preparatoryEducationSubjectsChange(controls.preparatoryEducationSubjects.value)
+    this.upperSecondarySchoolSubjectsOldChange(controls.upperSecondarySchoolSubjectsOld.value)
+    this.upperSecondarySchoolSubjectsNewChange(controls.upperSecondarySchoolSubjectsNew.value)
+    this.upperSecondarySchoolModulesNewChange(controls.upperSecondarySchoolModulesNew.value)
+    this.vocationalDegreesChange()
+    this.vocationalUnitsChange(controls.vocationalUnits.value)
     if (
-      this.upperSecondarySchoolSubjectsOldCtrl.value?.length > 0 ||
-      this.upperSecondarySchoolCoursesOldCtrl.value?.length > 0
+      this.hasUpperSecondarySchoolSubjectsOld ||
+      controls.upperSecondarySchoolCoursesOld.value.length > 0
     ) {
-      this.currentUpperSecondarySchoolSelected.setValue(true)
+      controls.currentUpperSecondarySchoolSelected.setValue(true)
     }
-    if (this.upperSecondarySchoolSubjectsOldCtrl.value?.length > 0) {
-      this.upperSecondarySchoolSubjectsOldChange(this.upperSecondarySchoolSubjectsOldCtrl.value)
-    }
-    if (
-      this.upperSecondarySchoolSubjectsNewCtrl.value &&
-      this.upperSecondarySchoolSubjectsNewCtrl.value.length > 0
-    ) {
-      this.newUpperSecondarySchoolSelected.setValue(true)
-      this.upperSecondarySchoolSubjectsNewChange(this.upperSecondarySchoolSubjectsNewCtrl.value)
-    }
-    if (
-      this.upperSecondarySchoolModulesNewCtrl.value &&
-      this.upperSecondarySchoolModulesNewCtrl.value.length > 0
-    ) {
-      this.upperSecondarySchoolModulesNewChange(this.upperSecondarySchoolModulesNewCtrl.value)
-    }
-    if (
-      this.vocationalDegreesCtrl.value?.length > 0 ||
-      this.furtherVocationalQualificationsCtrl.value?.length > 0 ||
-      this.specialistVocationalQualificationsCtrl.value?.length > 0
-    ) {
-      this.vocationalDegreesChange()
-    }
-    if (this.vocationalUnitsCtrl.value?.length > 0) {
-      this.vocationalUnitsChange(this.vocationalUnitsCtrl.value)
+    if (this.hasUpperSecondarySchoolSubjectsNew) {
+      controls.newUpperSecondarySchoolSelected.setValue(true)
     }
     // educational levels
     this.educationalLevelSubscription = this.koodistoService.educationalLevels$.subscribe(
@@ -432,10 +329,6 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.form.dirty && this.form.valid) {
-      this.saveData()
-    }
-
     this.educationalLevelSubscription.unsubscribe()
     this.basicStudySubjectSubscription.unsubscribe()
     this.basicStudyObjectiveSubscription.unsubscribe()
@@ -467,92 +360,11 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
       })
   }
 
-  get educationalLevelsCtrl(): FormControl {
-    return this.form.get('educationalLevels') as FormControl
-  }
-
-  get earlyChildhoodEducationFrameworkCtrl(): FormControl {
-    return this.form.get('earlyChildhoodEducationFramework') as FormControl
-  }
-
-  get prePrimaryEducationFrameworkCtrl(): FormControl {
-    return this.form.get('prePrimaryEducationFramework') as FormControl
-  }
-
-  get basicStudySubjectsCtrl(): FormControl {
-    return this.form.get('basicStudySubjects') as FormControl
-  }
-
-  get basicStudyFrameworkCtrl(): FormControl {
-    return this.form.get('basicStudyFramework') as FormControl
-  }
-
-  get preparatoryEducationSubjectsCtrl(): FormControl {
-    return this.form.get('preparatoryEducationSubjects') as FormControl
-  }
-
-  get currentUpperSecondarySchoolSelected(): FormControl {
-    return this.form.get('currentUpperSecondarySchoolSelected') as FormControl
-  }
-
-  get newUpperSecondarySchoolSelected(): FormControl {
-    return this.form.get('newUpperSecondarySchoolSelected') as FormControl
-  }
-
-  get upperSecondarySchoolSubjectsOldCtrl(): FormControl {
-    return this.form.get('upperSecondarySchoolSubjectsOld') as FormControl
-  }
-
-  get newUpperSecondarySchoolFrameworkCtrl(): FormControl {
-    return this.form.get('newUpperSecondarySchoolFramework') as FormControl
-  }
-
-  get upperSecondarySchoolCoursesOldCtrl(): FormControl {
-    return this.form.get('upperSecondarySchoolCoursesOld') as FormControl
-  }
-
-  get upperSecondarySchoolFrameworkCtrl(): FormControl {
-    return this.form.get('upperSecondarySchoolFramework') as FormControl
-  }
-
-  get upperSecondarySchoolSubjectsNewCtrl(): FormControl {
-    return this.form.get('upperSecondarySchoolSubjectsNew') as FormControl
-  }
-
-  get upperSecondarySchoolModulesNewCtrl(): FormControl {
-    return this.form.get('upperSecondarySchoolModulesNew') as FormControl
-  }
-
-  get vocationalDegreesCtrl(): FormControl {
-    return this.form.get('vocationalDegrees') as FormControl
-  }
-
-  get vocationalUnitsCtrl(): FormControl {
-    return this.form.get('vocationalUnits') as FormControl
-  }
-
-  get vocationalCommonUnitsCtrl(): FormControl {
-    return this.form.get('vocationalCommonUnits') as FormControl
-  }
-
-  get vocationalRequirementsCtrl(): FormControl {
-    return this.form.get('vocationalRequirements') as FormControl
-  }
-
-  get vocationalEducationFrameworkCtrl(): FormControl {
-    return this.form.get('vocationalEducationFramework') as FormControl
-  }
-
-  get furtherVocationalQualificationsCtrl(): FormControl {
-    return this.form.get('furtherVocationalQualifications') as FormControl
-  }
-
-  get specialistVocationalQualificationsCtrl(): FormControl {
-    return this.form.get('specialistVocationalQualifications') as FormControl
-  }
-
-  get higherEducationFrameworkCtrl(): FormControl {
-    return this.form.get('higherEducationFramework') as FormControl
+  get missing(): PublishCheck['invalid'] {
+    return publishCheck(this.form.value, {
+      newForm: this.newMaterialForm,
+      legacyUpperSecondary: !this.newMaterialForm
+    }).invalid
   }
 
   /**
@@ -580,7 +392,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
       value.filter((e: any) => educationalLevelKeys.upperSecondary.includes(e.key)).length > 0
 
     if (this.newMaterialForm) {
-      this.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
+      this.form.controls.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
     }
 
     this.hasVocationalEducation =
@@ -674,9 +486,10 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
    * vocational education units based on selected degrees.
    */
   vocationalDegreesChange(): void {
-    const basicDegrees = this.vocationalDegreesCtrl.value
-    const furtherVocationalQualifications = this.furtherVocationalQualificationsCtrl.value
-    const specialistVocationalQualifications = this.specialistVocationalQualificationsCtrl.value
+    const basicDegrees = this.form.controls.vocationalDegrees.value
+    const furtherVocationalQualifications = this.form.controls.furtherVocationalQualifications.value
+    const specialistVocationalQualifications =
+      this.form.controls.specialistVocationalQualifications.value
     const degrees = basicDegrees.concat(
       furtherVocationalQualifications,
       specialistVocationalQualifications
@@ -708,182 +521,11 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
 
   onSubmit(): void {
     this.submitted = true
+    this.form.markAllAsTouched()
 
     if (this.form.valid) {
       void this.router.navigate(['/muokkaa-oppimateriaalia', this.materialId, this.tabId + 1])
     }
-  }
-
-  saveData(): void {
-    if (this.newMaterialForm) {
-      if (!this.hasEarlyChildhoodEducation) {
-        this.form.patchValue({
-          earlyChildhoodEducationSubjects: [],
-          earlyChildhoodEducationObjectives: [],
-          suitsAllEarlyChildhoodSubjects: false
-        })
-      }
-      if (!this.hasPrePrimaryEducation) {
-        this.form.patchValue({
-          prePrimaryEducationSubjects: [],
-          prePrimaryEducationObjectives: [],
-          suitsAllPrePrimarySubjects: false
-        })
-      }
-      if (!this.hasBasicStudies) {
-        this.form.patchValue({
-          basicStudySubjects: [],
-          basicStudyObjectives: [],
-          basicStudyContents: [],
-          suitsAllBasicStudySubjects: false
-        })
-      }
-      if (!this.hasPreparatoryEducation) {
-        this.form.patchValue({
-          preparatoryEducationSubjects: [],
-          preparatoryEducationObjectives: []
-        })
-      }
-      if (!this.hasUpperSecondarySchool) {
-        this.form.patchValue({
-          upperSecondarySchoolSubjectsOld: [],
-          upperSecondarySchoolCoursesOld: [],
-          upperSecondarySchoolObjectives: [],
-          suitsAllUpperSecondarySubjects: false,
-          upperSecondarySchoolSubjectsNew: [],
-          upperSecondarySchoolModulesNew: [],
-          upperSecondarySchoolObjectivesNew: [],
-          upperSecondarySchoolContentsNew: [],
-          suitsAllUpperSecondarySubjectsNew: false
-        })
-      }
-      if (!this.hasVocationalEducation) {
-        this.form.patchValue({
-          vocationalDegrees: [],
-          furtherVocationalQualifications: [],
-          specialistVocationalQualifications: [],
-          vocationalUnits: [],
-          vocationalRequirements: [],
-          vocationalCommonUnits: [],
-          suitsAllVocationalDegrees: false
-        })
-      }
-      if (!this.hasSelfMotivatedEducation) {
-        this.form.patchValue({
-          selfMotivatedEducationSubjects: [],
-          selfMotivatedEducationObjectives: [],
-          suitsAllSelfMotivatedSubjects: false
-        })
-      }
-      if (!this.hasHigherEducation) {
-        this.form.patchValue({
-          branchesOfScience: [],
-          scienceBranchObjectives: [],
-          suitsAllBranches: false
-        })
-      }
-    }
-    const changedMaterial: EducationalMaterialForm =
-      this.materialService.getEducationalMaterialEditForm() ?? this.material
-    changedMaterial.educationalLevels = this.educationalLevelsCtrl.value
-
-    // early childhood education
-    changedMaterial.earlyChildhoodEducationSubjects = this.form.get(
-      'earlyChildhoodEducationSubjects'
-    ).value
-    changedMaterial.suitsAllEarlyChildhoodSubjects = this.form.get(
-      'suitsAllEarlyChildhoodSubjects'
-    ).value
-    changedMaterial.earlyChildhoodEducationObjectives = this.form.get(
-      'earlyChildhoodEducationObjectives'
-    ).value
-    changedMaterial.earlyChildhoodEducationFramework = this.form.get(
-      'earlyChildhoodEducationFramework'
-    ).value
-
-    // pre-primary education
-    changedMaterial.prePrimaryEducationSubjects = this.form.get('prePrimaryEducationSubjects').value
-    changedMaterial.suitsAllPrePrimarySubjects = this.form.get('suitsAllPrePrimarySubjects').value
-    changedMaterial.prePrimaryEducationObjectives = this.form.get(
-      'prePrimaryEducationObjectives'
-    ).value
-    changedMaterial.prePrimaryEducationFramework = this.form.get(
-      'prePrimaryEducationFramework'
-    ).value
-
-    // basic education
-    changedMaterial.basicStudySubjects = this.basicStudySubjectsCtrl.value
-    changedMaterial.suitsAllBasicStudySubjects = this.form.get('suitsAllBasicStudySubjects').value
-    changedMaterial.basicStudyObjectives = this.form.get('basicStudyObjectives').value
-    changedMaterial.basicStudyContents = this.form.get('basicStudyContents').value
-    changedMaterial.basicStudyFramework = this.form.get('basicStudyFramework').value
-
-    // preparatory education
-    changedMaterial.preparatoryEducationSubjects = this.form.get(
-      'preparatoryEducationSubjects'
-    ).value
-    changedMaterial.preparatoryEducationObjectives = this.form.get(
-      'preparatoryEducationObjectives'
-    ).value
-
-    // upper secondary school
-    changedMaterial.upperSecondarySchoolSubjectsOld = this.upperSecondarySchoolSubjectsOldCtrl.value
-    changedMaterial.upperSecondarySchoolCoursesOld = this.upperSecondarySchoolCoursesOldCtrl.value
-    changedMaterial.suitsAllUpperSecondarySubjects = this.form.get(
-      'suitsAllUpperSecondarySubjects'
-    ).value
-    changedMaterial.upperSecondarySchoolObjectives = this.form.get(
-      'upperSecondarySchoolObjectives'
-    ).value
-    changedMaterial.upperSecondarySchoolFramework = this.form.get(
-      'upperSecondarySchoolFramework'
-    ).value
-    changedMaterial.upperSecondarySchoolSubjectsNew = this.upperSecondarySchoolSubjectsNewCtrl.value
-    changedMaterial.suitsAllUpperSecondarySubjectsNew = this.form.get(
-      'suitsAllUpperSecondarySubjectsNew'
-    ).value
-    changedMaterial.upperSecondarySchoolModulesNew = this.upperSecondarySchoolModulesNewCtrl.value
-    changedMaterial.upperSecondarySchoolObjectivesNew = this.form.get(
-      'upperSecondarySchoolObjectivesNew'
-    ).value
-    changedMaterial.upperSecondarySchoolContentsNew = this.form.get(
-      'upperSecondarySchoolContentsNew'
-    ).value
-    changedMaterial.newUpperSecondarySchoolFramework = this.form.get(
-      'newUpperSecondarySchoolFramework'
-    ).value
-
-    // vocational education
-    changedMaterial.vocationalDegrees = this.vocationalDegreesCtrl.value
-    changedMaterial.suitsAllVocationalDegrees = this.form.get('suitsAllVocationalDegrees').value
-    changedMaterial.vocationalUnits = this.vocationalUnitsCtrl.value
-    changedMaterial.vocationalCommonUnits = this.vocationalCommonUnitsCtrl.value
-    changedMaterial.vocationalRequirements = this.vocationalRequirementsCtrl.value
-    changedMaterial.vocationalEducationFramework = this.form.get(
-      'vocationalEducationFramework'
-    ).value
-    changedMaterial.furtherVocationalQualifications = this.furtherVocationalQualificationsCtrl.value
-    changedMaterial.specialistVocationalQualifications =
-      this.specialistVocationalQualificationsCtrl.value
-
-    // self-motivated competence development
-    changedMaterial.selfMotivatedEducationSubjects = this.form.get(
-      'selfMotivatedEducationSubjects'
-    ).value
-    changedMaterial.suitsAllSelfMotivatedSubjects = this.form.get(
-      'suitsAllSelfMotivatedSubjects'
-    ).value
-    changedMaterial.selfMotivatedEducationObjectives = this.form.get(
-      'selfMotivatedEducationObjectives'
-    ).value
-
-    // higher education
-    changedMaterial.branchesOfScience = this.form.get('branchesOfScience').value
-    changedMaterial.suitsAllBranches = this.form.get('suitsAllBranches').value
-    changedMaterial.scienceBranchObjectives = this.form.get('scienceBranchObjectives').value
-    changedMaterial.higherEducationFramework = this.form.get('higherEducationFramework').value
-
-    this.materialService.setEducationalMaterialEditForm(changedMaterial)
   }
 
   /**

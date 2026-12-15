@@ -46,8 +46,6 @@ const createdMaterialSchema = z.object({ id: z.number().int().positive() })
   providedIn: 'root'
 })
 export class MaterialService {
-  private educationalMaterialEditForm$$: BehaviorSubject<EducationalMaterialForm | null> =
-    new BehaviorSubject<EducationalMaterialForm | null>(null)
   private educationalMaterialID$$: BehaviorSubject<number | null> = new BehaviorSubject<
     number | null
   >(null)
@@ -64,8 +62,6 @@ export class MaterialService {
   public material$$: Subject<EducationalMaterial> = new Subject<EducationalMaterial>()
   public uploadedFiles$: Observable<UploadedFile[] | null> = this.uploadedFiles$$.asObservable()
   public uploadResponses$: Observable<UploadMessage[]> = this.uploadResponses$$.asObservable()
-  public educationalMaterialEditForm$: Observable<EducationalMaterialForm | null> =
-    this.educationalMaterialEditForm$$.asObservable()
   public educationalMaterialID$: Observable<number> = this.educationalMaterialID$$
     .asObservable()
     .pipe(map((id: number | null) => (id !== null ? id : 0)))
@@ -85,10 +81,6 @@ export class MaterialService {
     return throwError(`Something bad happened - please try again later: ${err}`)
   }
 
-  clearEducationalMaterialEditForm(): void {
-    this.educationalMaterialEditForm$$.next(null)
-  }
-
   clearEducationalMaterialID(): void {
     this.educationalMaterialID$$.next(null)
   }
@@ -99,14 +91,6 @@ export class MaterialService {
 
   clearUploadResponses(): void {
     this.uploadResponses$$.next([])
-  }
-
-  getEducationalMaterialEditForm(): EducationalMaterialForm | null {
-    return this.educationalMaterialEditForm$$.getValue()
-  }
-
-  setEducationalMaterialEditForm(educationalMaterialForm: EducationalMaterialForm): void {
-    this.educationalMaterialEditForm$$.next(educationalMaterialForm)
   }
 
   getEducationalMaterialID(): number | null {
@@ -1353,13 +1337,10 @@ export class MaterialService {
               })),
               versions: educationalMaterial.versions
             }
-            this.educationalMaterialEditForm$$.next(editMaterial)
             return editMaterial
-          } else {
-            throwError('Fetch for the educational material data failed')
           }
-        }),
-        catchError((err) => of(err))
+          throw new Error('Fetch for the educational material data failed')
+        })
       )
   }
 

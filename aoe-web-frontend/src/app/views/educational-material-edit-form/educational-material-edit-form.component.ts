@@ -10,6 +10,7 @@ import {
 import { ActivatedRoute, Params, Router, RouterLinkActive, RouterLink } from '@angular/router'
 import { MaterialService } from '@services/material.service'
 import { forkJoin, Observable, of, Subscription } from 'rxjs'
+import { buildMaterialForm, MaterialFormGroup } from './material-form'
 import { catchError, finalize } from 'rxjs/operators'
 import { EducationalMaterialForm } from '@models/educational-material-form'
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal'
@@ -18,15 +19,7 @@ import { FeatureService } from '@services/feature.service'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { Toast } from '@models/translations/toast'
 import { KoodistoService } from '@services/koodisto.service'
-import {
-  EditBasedOnDetailsComponent,
-  EditBasicDetailsComponent,
-  EditEducationalDetailsComponent,
-  EditExtendedDetailsComponent,
-  EditFilesComponent,
-  EditLicenseComponent,
-  EditPreviewComponent
-} from './tabs'
+import { EditPreviewComponent } from './tabs'
 import { FocusRemoverDirective } from '../../directives/focus-remover.directive'
 import { EditFilesComponent as EditFilesComponent_1 } from './tabs/edit-files/edit-files.component'
 import { EditBasicDetailsComponent as EditBasicDetailsComponent_1 } from './tabs/edit-basic-details/edit-basic-details.component'
@@ -35,7 +28,7 @@ import { EditExtendedDetailsComponent as EditExtendedDetailsComponent_1 } from '
 import { EditLicenseComponent as EditLicenseComponent_1 } from './tabs/edit-license/edit-license.component'
 import { EditBasedOnDetailsComponent as EditBasedOnDetailsComponent_1 } from './tabs/edit-based-on-details/edit-based-on-details.component'
 import { EditPreviewComponent as EditPreviewComponent_1 } from './tabs/edit-preview/edit-preview.component'
-import { AsyncPipe, NgClass } from '@angular/common'
+import { NgClass } from '@angular/common'
 
 const emptyMaterialForm = (): EducationalMaterialForm => ({
   name: {},
@@ -66,13 +59,13 @@ const emptyMaterialForm = (): EducationalMaterialForm => ({
     EditLicenseComponent_1,
     EditBasedOnDetailsComponent_1,
     EditPreviewComponent_1,
-    AsyncPipe,
     NgClass,
     TranslatePipe
   ]
 })
 export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
-  educationalMaterialEditForm: EducationalMaterialForm
+  material: EducationalMaterialForm
+  form: MaterialFormGroup
   educationalMaterialID: number
   creating: boolean
   createdInSession: boolean
@@ -84,9 +77,6 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
   aborting = false
   uploadActive = false
 
-  educationalMaterialEditForm$: Observable<EducationalMaterialForm> =
-    this.materialService.educationalMaterialEditForm$
-
   subscriptionEducationalMaterialEditForm: Subscription
   subscriptionRoute: Subscription
   subscriptionTranslateAbort: Subscription
@@ -94,12 +84,6 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
   subscriptionUpdateUploadedFiles: Subscription
   subscriptionLanguageChange: Subscription
 
-  @ViewChild(EditFilesComponent) filesTab: EditFilesComponent
-  @ViewChild(EditBasicDetailsComponent) basicTab: EditBasicDetailsComponent
-  @ViewChild(EditEducationalDetailsComponent) educationalTab: EditEducationalDetailsComponent
-  @ViewChild(EditExtendedDetailsComponent) extendedTab: EditExtendedDetailsComponent
-  @ViewChild(EditLicenseComponent) licenseTab: EditLicenseComponent
-  @ViewChild(EditBasedOnDetailsComponent) referencesTab: EditBasedOnDetailsComponent
   @ViewChild(EditPreviewComponent) previewTab: EditPreviewComponent
   @ViewChild(EditFilesComponent_1) filesTab: EditFilesComponent_1
 
@@ -122,8 +106,8 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
       this.creating || this.materialService.createdDraftId === this.educationalMaterialID
     this.materialService.createdDraftId = undefined
     if (this.creating) {
-      this.educationalMaterialEditForm = emptyMaterialForm()
-      this.materialService.setEducationalMaterialEditForm(this.educationalMaterialEditForm)
+      this.material = emptyMaterialForm()
+      this.form = buildMaterialForm(this.material)
     } else {
       this.loadMaterial()
     }
@@ -173,8 +157,8 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
       .updateEducationalMaterialEditForm(this.educationalMaterialID)
       .subscribe(
         (educationalMaterialForm: EducationalMaterialForm): void => {
-          this.materialService.setEducationalMaterialEditForm(educationalMaterialForm)
-          this.educationalMaterialEditForm = educationalMaterialForm
+          this.material = educationalMaterialForm
+          this.form = buildMaterialForm(educationalMaterialForm)
         },
         (err): void => {
           this.toastr.error(this.noPermissionMessage, this.noPermissionTitle)
@@ -191,7 +175,6 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.materialService.clearEducationalMaterialEditForm()
     this.materialService.clearEducationalMaterialID()
     this.materialService.clearUploadedFiles()
     this.subscriptionEducationalMaterialEditForm?.unsubscribe()
@@ -216,11 +199,9 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
   abort(): void {
     this.aborting = true
     this.confirmModalRef.hide()
-    const edited = this.materialService.getEducationalMaterialEditForm()
-    this.materialService.clearEducationalMaterialEditForm()
     const leave = (): void => void this.router.navigate(['/omat-oppimateriaalit'])
     this.featureService.newMaterialForm$.subscribe((enabled) => {
-      const deletes = this.discards(enabled, edited)
+      const deletes = this.discards(enabled)
       if (!deletes.length) {
         return leave()
       }
@@ -230,26 +211,24 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
     })
   }
 
-  private discards(enabled: boolean, edited: EducationalMaterialForm): Observable<unknown>[] {
+  private discards(enabled: boolean): Observable<unknown>[] {
     const draftId = this.materialService.getEducationalMaterialID()
     if (this.createdInSession) {
       return draftId ? [this.materialService.deleteEducationalMaterial(draftId)] : []
     }
-    return enabled ? this.uploadsToDiscard(edited) : []
+    return enabled ? this.uploadsToDiscard() : []
   }
 
-  private uploadsToDiscard(edited: EducationalMaterialForm): Observable<unknown>[] {
-    const original = this.educationalMaterialEditForm
-    if (!edited || !original) {
-      return []
-    }
-    const originalFileIds = new Set(original.fileDetails.map((file) => Number(file.id)))
+  private uploadsToDiscard(): Observable<unknown>[] {
+    const edited: EducationalMaterialForm['fileDetails'] =
+      this.form.controls.files.getRawValue().fileDetails
+    const originalFileIds = new Set(this.material.fileDetails.map((file) => Number(file.id)))
     const originalSubtitleIds = new Set(
-      original.fileDetails
+      this.material.fileDetails
         .flatMap((file) => file.subtitles ?? [])
         .map((subtitle) => Number(subtitle.id))
     )
-    return edited.fileDetails.flatMap((file) => [
+    return edited.flatMap((file) => [
       ...(file.id && !originalFileIds.has(Number(file.id))
         ? [this.materialService.setMaterialObsoleted(file.id)]
         : []),
@@ -269,24 +248,9 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
     if (this.aborting) {
       return true
     }
-    if (
-      this.filesTab?.form.dirty ||
-      this.basicTab?.form.dirty ||
-      this.educationalTab?.form.dirty ||
-      this.extendedTab?.form.dirty ||
-      this.licenseTab?.form.dirty ||
-      this.referencesTab?.form.dirty
-    ) {
-      return confirm(this.abortMessage)
-    }
     if (this.previewTab?.canDeactivate) {
       return true
     }
-    const editMaterial: EducationalMaterialForm =
-      this.materialService.getEducationalMaterialEditForm()
-    if (editMaterial) {
-      return editMaterial === this.educationalMaterialEditForm ? true : confirm(this.abortMessage)
-    }
-    return true
+    return this.form?.dirty ? confirm(this.abortMessage) : true
   }
 }

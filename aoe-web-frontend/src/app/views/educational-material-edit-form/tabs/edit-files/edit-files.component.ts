@@ -1,3 +1,5 @@
+import { MaterialFormGroup, shouldShowErrors } from '../../material-form'
+import { FieldErrorsComponent } from '../../field-errors.component'
 import {
   Component,
   EventEmitter,
@@ -10,15 +12,7 @@ import {
   DestroyRef,
   inject
 } from '@angular/core'
-import {
-  AbstractControl,
-  FormArray,
-  FormBuilder,
-  FormControl,
-  FormGroup,
-  Validators,
-  ReactiveFormsModule
-} from '@angular/forms'
+import { AbstractControl, FormControl, Validators, ReactiveFormsModule } from '@angular/forms'
 import { HttpErrorResponse } from '@angular/common/http'
 import { Router } from '@angular/router'
 import { Title } from '@angular/platform-browser'
@@ -34,14 +28,13 @@ import { MaterialService } from '@services/material.service'
 import { KoodistoService } from '@services/koodisto.service'
 import { AuthService } from '@services/auth.service'
 import { FeatureService } from '@services/feature.service'
-import { EducationalMaterialForm } from '@models/educational-material-form'
 import { Language } from '@models/koodisto/language'
 import { UploadMessage } from '@models/upload-message'
 import { LinkPost } from '@models/link-post'
 import { LinkPostResponse } from '@models/link-post-response'
-import { Subtitle, SubtitleKind } from '@models/material/subtitle'
 import { AttachmentPostResponse } from '@models/attachment-post-response'
 import { mimeTypes } from '@constants/mimetypes'
+import { newFileDetailGroup, subtitleGroup } from '../../material-form'
 import { validatorParams } from '@constants/validator-params'
 import { MAX_UPLOAD_SIZE_BYTES, UPLOAD_TIMEOUT_STATUSES } from '@constants/upload'
 import { catchError, mergeAll, tap } from 'rxjs/operators'
@@ -52,7 +45,7 @@ import { AlertComponent } from 'ngx-bootstrap/alert'
 import { ProgressbarComponent } from 'ngx-bootstrap/progressbar'
 import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-button.component'
 
-const uploadErrorKey = (status: number | undefined): string => {
+const uploadErrorKey = (status?: number): string => {
   if (status === 415) {
     return 'forms.common.uploadEncrypted'
   }
@@ -66,6 +59,7 @@ const uploadErrorKey = (status: number | undefined): string => {
   templateUrl: './edit-files.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    FieldErrorsComponent,
     ReactiveFormsModule,
     FocusRemoverDirective,
     NgClass,
@@ -77,29 +71,26 @@ const uploadErrorKey = (status: number | undefined): string => {
   ]
 })
 export class EditFilesComponent implements OnInit, OnDestroy {
+  @Input() form: MaterialFormGroup['controls']['files']
   @Input() tabId: number
   private nextTab: number
   @Output() abortEdit: EventEmitter<any> = new EventEmitter()
   @Output() uploadActive: EventEmitter<boolean> = new EventEmitter()
 
-  form: FormGroup
-  educationalMaterialEditForm: EducationalMaterialForm = null
   educationalMaterialID: number
   lang: string = this.translate.getCurrentLang()
   otherLangs: string[]
   translationsModalRef: BsModalRef
   submitted: boolean = false
+  showErrors = (control: AbstractControl) => shouldShowErrors(control, this.submitted)
   languageSubscription: Subscription
   languages: Language[]
-  showReplaceInput: boolean[] = []
-  showReplaceSubtitleInput: any[] = []
-  videoFiles: number[] = []
+  replacing = new Set<AbstractControl>()
   completedUploads: number = 0
   completedSubtitleUploads: number = 0
   uploadResponses: UploadMessage[] = []
   newMaterialCount: number = 0
   newSubtitleCount: number = 0
-  isVersioned: boolean
   // Submitting again while uploads are still running used to upload every pending file a
   // second time. The duplicate responses then satisfied completedUploads early, so the
   // step advanced with rows that had never been given their material id.
@@ -111,7 +102,6 @@ export class EditFilesComponent implements OnInit, OnDestroy {
   private destroyed = false
 
   constructor(
-    private fb: FormBuilder,
     private materialService: MaterialService,
     private koodistoService: KoodistoService,
     private translate: TranslateService,
@@ -126,23 +116,6 @@ export class EditFilesComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.setTitle()
-    this.form = this.fb.group({
-      name: this.fb.group({
-        fi: this.fb.control(null, [
-          Validators.maxLength(validatorParams.name.maxLength),
-          textInputValidator()
-        ]),
-        sv: this.fb.control(null, [
-          Validators.maxLength(validatorParams.name.maxLength),
-          textInputValidator()
-        ]),
-        en: this.fb.control(null, [
-          Validators.maxLength(validatorParams.name.maxLength),
-          textInputValidator()
-        ])
-      }),
-      fileDetails: this.fb.array([])
-    })
     this.featureService.newMaterialForm$.subscribe((enabled: boolean): void => {
       this.newMaterialForm = enabled
       if (enabled) {
@@ -164,33 +137,12 @@ export class EditFilesComponent implements OnInit, OnDestroy {
       }
     )
     this.koodistoService.updateLanguages()
-    this.materialService.educationalMaterialEditForm$.subscribe({
-      next: (educationalMaterialEditForm: EducationalMaterialForm): void => {
-        this.isVersioned = educationalMaterialEditForm.isVersioned
-        this.form.patchValue(educationalMaterialEditForm)
-        this.patchFileDetails(educationalMaterialEditForm.fileDetails)
-        if (!this.educationalMaterialID && !this.materialDetailsArray.length) {
-          this.addMaterial()
-        }
-        if (this.materialDetailsArray.value.some((m) => m.newFile || m.newLink)) {
-          this.form.markAsDirty()
-        }
-        this.materialService.educationalMaterialEditForm$.subscribe(
-          (educationalMaterialEditForm: EducationalMaterialForm): void => {
-            this.educationalMaterialEditForm = educationalMaterialEditForm
-          }
-        )
-      },
-      error: (err): void => {
-        console.error(err)
-      }
-    })
+    if (!this.educationalMaterialID && !this.materialDetailsArray.length) {
+      this.addMaterial()
+    }
   }
 
   ngOnDestroy(): void {
-    if (this.submitted === false && this.form.dirty && this.form.valid) {
-      this.saveMaterial()
-    }
     this.languageSubscription.unsubscribe()
   }
 
@@ -208,12 +160,12 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     return this.form.get(`name.${this.lang}`) as FormControl
   }
 
-  get names(): FormGroup {
-    return this.form.get('name') as FormGroup
+  get names() {
+    return this.form.controls.name
   }
 
-  get materialDetailsArray(): FormArray {
-    return this.form.get('fileDetails') as FormArray
+  get materialDetailsArray() {
+    return this.form.controls.fileDetails
   }
 
   /**
@@ -236,141 +188,22 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     )
   }
 
-  /**
-   * Patches fileDetails array.
-   * @param fileDetails
-   */
-  patchFileDetails(fileDetails: Record<string, any>[]): void {
-    fileDetails.forEach((file: Record<string, any>, i: number): void => {
-      this.materialDetailsArray.push(this.createFileDetail(file))
-      if (mimeTypes.video.includes(file.mimeType as string)) {
-        this.videoFiles.push(i)
-      }
-    })
+  isVideo(material: AbstractControl): boolean {
+    return mimeTypes.video.includes(material.get('mimeType').value)
   }
 
-  /**
-   * Creates fileDetail FormGroup.
-   * @param file
-   * @returns {FormGroup}
-   */
-  createFileDetail(file: Record<string, any>): FormGroup {
-    const replaceSubtitleArray: boolean[] = []
-    const subtitles = file.subtitles.map((subtitle: Subtitle) => {
-      replaceSubtitleArray.push(false)
-      return this.createSubtitle(subtitle)
-    })
-    this.showReplaceInput.push(false)
-    this.showReplaceSubtitleInput.push(replaceSubtitleArray)
-    return this.fb.group({
-      id: this.fb.control(file.id),
-      file: this.fb.control(file.file),
-      newFile: [file.newFile ?? ''],
-      link: this.fb.control(file.link),
-      newLink: this.fb.control(file.newLink, [
-        Validators.pattern(validatorParams.file.link.pattern),
-        Validators.maxLength(validatorParams.file.link.maxLength)
-      ]),
-      displayName: this.fb.group({
-        fi: this.fb.control(file.displayName.fi, [
-          Validators.maxLength(validatorParams.file.displayName.maxLength),
-          textInputValidator()
-        ]),
-        sv: this.fb.control(file.displayName.sv, [
-          Validators.maxLength(validatorParams.file.displayName.maxLength),
-          textInputValidator()
-        ]),
-        en: this.fb.control(file.displayName.en, [
-          Validators.maxLength(validatorParams.file.displayName.maxLength),
-          textInputValidator()
-        ])
-      }),
-      language: this.fb.control(file.language, [Validators.required]),
-      priority: this.fb.control(file.priority),
-      subtitles: this.fb.array(subtitles)
-    })
-  }
-
-  /**
-   * Creates new material FormGroup.
-   * @returns {FormGroup}
-   */
-  createNewMaterial(): FormGroup {
-    return this.fb.group({
-      id: this.fb.control(null),
-      file: this.fb.control(null),
-      newFile: [''],
-      link: this.fb.control(null),
-      newLink: this.fb.control(null, [
-        Validators.pattern(validatorParams.file.link.pattern),
-        Validators.maxLength(validatorParams.file.link.maxLength)
-      ]),
-      displayName: this.fb.group({
-        fi: this.fb.control(null, [
-          Validators.maxLength(validatorParams.file.displayName.maxLength),
-          textInputValidator()
-        ]),
-        sv: this.fb.control(null, [
-          Validators.maxLength(validatorParams.file.displayName.maxLength),
-          textInputValidator()
-        ]),
-        en: this.fb.control(null, [
-          Validators.maxLength(validatorParams.file.displayName.maxLength),
-          textInputValidator()
-        ])
-      }),
-      language: this.fb.control(this.lang),
-      priority: this.fb.control(null),
-      subtitles: this.fb.array([])
-    })
-  }
-
-  /**
-   * Creates subtitle FormGroup.
-   * @param subtitle
-   * @returns {FormGroup}
-   */
-  createSubtitle(subtitle: Subtitle): FormGroup {
-    return this.fb.group({
-      id: this.fb.control(subtitle.id),
-      fileId: this.fb.control(subtitle.fileId),
-      subtitle: this.fb.control(subtitle.subtitle),
-      newSubtitle: [''],
-      default: this.fb.control(subtitle.default),
-      kind: this.fb.control(subtitle.kind),
-      label: this.fb.control(subtitle.label, [
-        Validators.maxLength(validatorParams.file.subtitle.label.maxLength),
-        textInputValidator()
-      ]),
-      srclang: this.fb.control(subtitle.srclang)
-    })
-  }
-
-  /**
-   * Creates new subtitle FormGroup.
-   * @returns {FormGroup}
-   */
-  createNewSubtitle(): FormGroup {
-    return this.fb.group({
-      id: this.fb.control(null),
-      fileId: this.fb.control(null),
-      subtitle: this.fb.control(null),
-      newSubtitle: [''],
-      default: this.fb.control(false),
-      kind: this.fb.control(SubtitleKind.subtitles),
-      label: this.fb.control(null, [
-        Validators.maxLength(validatorParams.file.subtitle.label.maxLength),
-        textInputValidator()
-      ]),
-      srclang: this.fb.control(null)
-    })
+  toggleReplace(control: AbstractControl): void {
+    if (!this.replacing.delete(control)) {
+      this.replacing.add(control)
+    }
   }
 
   /**
    * Adds material to material details array.
    */
   addMaterial(): void {
-    this.materialDetailsArray.push(this.createNewMaterial())
+    // Flag off leaves the language for the user to pick, as before.
+    this.materialDetailsArray.push(newFileDetailGroup(this.newMaterialForm ? this.lang : ''))
   }
 
   /**
@@ -378,8 +211,8 @@ export class EditFilesComponent implements OnInit, OnDestroy {
    * @param i {number} Material index
    */
   addSubtitle(i: number): void {
-    const subtitlesArray = this.materialDetailsArray.at(i).get('subtitles') as FormArray
-    subtitlesArray.push(this.createNewSubtitle())
+    const subtitlesArray = this.materialDetailsArray.at(i).controls.subtitles
+    subtitlesArray.push(subtitleGroup())
   }
 
   /**
@@ -388,9 +221,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
    */
   removeMaterial(i: number): void {
     this.materialDetailsArray.removeAt(i)
-
-    this.isVersioned = true
-
+    this.form.controls.isVersioned.setValue(true)
     this.form.markAsDirty()
   }
 
@@ -400,9 +231,9 @@ export class EditFilesComponent implements OnInit, OnDestroy {
    * @param j {number} Subtitle index
    */
   removeSubtitle(i: number, j: number): void {
-    const subtitlesArray = this.materialDetailsArray.at(i).get('subtitles') as FormArray
+    const subtitlesArray = this.materialDetailsArray.at(i).controls.subtitles
     subtitlesArray.removeAt(j)
-    this.isVersioned = true
+    this.form.controls.isVersioned.setValue(true)
     this.form.markAsDirty()
   }
 
@@ -413,7 +244,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
    * @param {number} j
    */
   updateDefaultSubtitle(event: Event, i: number, j: number): void {
-    const subtitles: FormArray = this.materialDetailsArray.at(i).get('subtitles') as FormArray
+    const subtitles = this.materialDetailsArray.at(i).controls.subtitles
     subtitles.controls.forEach((subCtrl: AbstractControl, subIndex: number): void => {
       if (subIndex !== j) {
         subCtrl.get('default').setValue(false)
@@ -430,26 +261,23 @@ export class EditFilesComponent implements OnInit, OnDestroy {
       if (file.size > MAX_UPLOAD_SIZE_BYTES) {
         input.value = ''
         input.classList.remove('has-file')
-        newFileControl.setValue(null)
+        newFileControl.setValue(undefined)
         newFileControl.setErrors({ fileTooLarge: true })
         newFileControl.markAsTouched()
         return
       }
 
       input.classList.add('has-file')
+      this.materialDetailsArray.at(i).get('mimeType').setValue(file.type)
       if (mimeTypes.video.includes(file.type)) {
         this.addSubtitle(i)
-        this.videoFiles.push(i)
       } else {
-        const subtitlesArray: FormArray = this.materialDetailsArray
-          .at(i)
-          .get('subtitles') as FormArray
+        const subtitlesArray = this.materialDetailsArray.at(i).controls.subtitles
         subtitlesArray.clear()
-        this.videoFiles = this.videoFiles.filter((video: number) => video !== i)
       }
       this.materialDetailsArray.at(i).get('newFile').setValue(file)
       const fileName = fileDisplayName(file.name)
-      this.materialDetailsArray.at(i).get(`displayName.${this.lang}`).setValue(fileName)
+      this.materialDetailsArray.at(i).controls.displayName.get(this.lang).setValue(fileName)
       this.form.markAsDirty()
     }
   }
@@ -457,9 +285,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
   onSubtitleChange(event: Event, i: number, j: number): void {
     if ((event.target as HTMLInputElement).files.length > 0) {
       const subtitleFile: File = (event.target as HTMLInputElement).files[0]
-      const subtitlesArray: FormArray = this.materialDetailsArray
-        .at(i)
-        .get('subtitles') as FormArray
+      const subtitlesArray = this.materialDetailsArray.at(i).controls.subtitles
       subtitlesArray.at(j).get('newSubtitle').setValue(subtitleFile)
       subtitlesArray.at(j).get('kind').setValidators([Validators.required])
       subtitlesArray.at(j).get('kind').updateValueAndValidity()
@@ -478,28 +304,39 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     }
   }
 
+  validateName(): void {
+    this.otherLangs.forEach((lang: string): void => {
+      this.names.get(lang).removeValidators(Validators.required)
+      this.names.get(lang).updateValueAndValidity()
+    })
+    this.nameCtrl.addValidators(Validators.required)
+    this.nameCtrl.updateValueAndValidity()
+  }
+
   validateFiles(): void {
-    this.materialDetailsArray.controls = this.materialDetailsArray.controls.filter(
-      (material: AbstractControl) => {
-        const hasValue = (name: string): boolean => {
-          const value = material.get(name).value
-          return value !== null && value !== undefined && value !== ''
-        }
-        // A row is kept if it points at something: a stored file or link, an upload
-        // waiting to be sent, or an id from an earlier upload. Anything else is an empty
-        // slot the user left behind, or a row whose upload never came back with an id —
-        // sending those means a null material id, which Postgres rejects as a bigint and
-        // which no retry can clear. The previous condition mixed `!== null` and `!== ''`
-        // on the same control with ||, so it was always true and never dropped a row.
-        return (
-          hasValue('id') ||
-          hasValue('file') ||
-          hasValue('newFile') ||
-          hasValue('link') ||
-          hasValue('newLink')
-        )
+    const kept = this.materialDetailsArray.controls.filter((material: AbstractControl) => {
+      const hasValue = (name: string): boolean => {
+        const value = material.get(name).value
+        return value !== null && value !== undefined && value !== ''
       }
-    )
+      // A row is kept if it points at something: a stored file or link, an upload
+      // waiting to be sent, or an id from an earlier upload. Anything else is an empty
+      // slot the user left behind, or a row whose upload never came back with an id —
+      // sending those means a null material id, which Postgres rejects as a bigint and
+      // which no retry can clear. The previous condition mixed `!== null` and `!== ''`
+      // on the same control with ||, so it was always true and never dropped a row.
+      return (
+        hasValue('id') ||
+        hasValue('file') ||
+        hasValue('newFile') ||
+        hasValue('link') ||
+        hasValue('newLink')
+      )
+    })
+    // With nothing to keep, the empty rows stay so the user has somewhere to add a file.
+    if (kept.length > 0) {
+      this.materialDetailsArray.controls = kept
+    }
     this.materialDetailsArray.updateValueAndValidity()
     this.materialDetailsArray.controls.forEach((material: AbstractControl, i: number): void => {
       const languageCtrl = material.get('language')
@@ -520,11 +357,14 @@ export class EditFilesComponent implements OnInit, OnDestroy {
       })
       priorityCtrl.setValue(i)
     })
+    if (kept.length === 0) {
+      this.materialDetailsArray.setErrors({ required: true })
+    }
   }
 
   validateSubtitles(): void {
-    this.materialDetailsArray.controls.forEach((material: AbstractControl): void => {
-      const subtitlesArray: FormArray = material.get('subtitles') as FormArray
+    this.materialDetailsArray.controls.forEach((material): void => {
+      const subtitlesArray = material.controls.subtitles
       if (subtitlesArray.value.length > 0) {
         subtitlesArray.controls.forEach((subtitle: AbstractControl): void => {
           if (!subtitle.get('subtitle').value && !subtitle.get('newSubtitle').value) {
@@ -654,7 +494,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
               })
             )
             let completedSubtitleResponse: AttachmentPostResponse
-            this.materialService.uploadSubtitle(material.id, payload).subscribe(
+            this.materialService.uploadSubtitle(String(material.id), payload).subscribe(
               (subtitleResponse: AttachmentPostResponse) =>
                 (completedSubtitleResponse = subtitleResponse),
               (err) => {
@@ -707,12 +547,12 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     material.get('id').setValue(+response.response.material[0].id)
     // update material filename
     material.get('file').setValue(response.response.material[0].createFrom)
-    material.get('newFile').setValue('')
+    material.get('newFile').setValue(undefined)
     if (this.completedUploads === this.newMaterialCount) {
       if (this.newSubtitleCount > 0) {
         this.uploadSubtitles()
       } else {
-        this.saveMaterial()
+        this.markVersioned()
         this.redirectToNextTab()
       }
     }
@@ -733,12 +573,12 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     material.get('id').setValue(+response.link.id)
     // update material link
     material.get('link').setValue(response.link.link)
-    material.get('newLink').setValue(null)
+    material.get('newLink').setValue('')
     if (this.completedUploads === this.newMaterialCount) {
       if (this.newSubtitleCount > 0) {
         this.uploadSubtitles()
       } else {
-        this.saveMaterial()
+        this.markVersioned()
         this.redirectToNextTab()
       }
     }
@@ -759,19 +599,19 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     materialId: number
   ): void {
     this.completedSubtitleUploads = this.completedSubtitleUploads + 1
-    const subtitles: FormArray = this.materialDetailsArray.at(i).get('subtitles') as FormArray
+    const subtitles = this.materialDetailsArray.at(i).controls.subtitles
     // update subtitle ID
-    subtitles.at(j).get('id').setValue(+response.id)
+    subtitles.at(j).controls.id.setValue(response.id)
     // update material ID
-    subtitles.at(j).get('fileId').setValue(materialId)
+    subtitles.at(j).controls.fileId.setValue(String(materialId))
     // update subtitle filename
     subtitles
       .at(j)
       .get('subtitle')
       .setValue(subtitles.at(j).get('newSubtitle').value.name.toLowerCase())
-    subtitles.at(j).get('newSubtitle').setValue('')
+    subtitles.at(j).controls.newSubtitle.setValue(undefined)
     if (this.completedSubtitleUploads === this.newSubtitleCount) {
-      this.saveMaterial()
+      this.markVersioned()
       this.redirectToNextTab()
     }
   }
@@ -781,11 +621,8 @@ export class EditFilesComponent implements OnInit, OnDestroy {
    */
   calculateNewMaterialCount(): void {
     this.newMaterialCount = this.materialDetailsArray.controls.filter(
-      (material: AbstractControl) => {
-        const fileCtrl = material.get('newFile')
-        const linkCtrl = material.get('newLink')
-        return fileCtrl.value !== '' || (linkCtrl.value !== null && linkCtrl.value !== '')
-      }
+      (material: AbstractControl) =>
+        !!material.get('newFile').value || !!material.get('newLink').value
     ).length
   }
 
@@ -794,27 +631,21 @@ export class EditFilesComponent implements OnInit, OnDestroy {
    */
   calculateNewSubtitleCount(): void {
     this.newSubtitleCount = 0
-    this.materialDetailsArray.controls.forEach((material: AbstractControl): void => {
-      const subtitles: FormArray = material.get('subtitles') as FormArray
+    this.materialDetailsArray.controls.forEach((material): void => {
+      const subtitles = material.controls.subtitles
       this.newSubtitleCount += subtitles.controls.filter(
-        (subtitle: AbstractControl): boolean => subtitle.get('newSubtitle').value !== ''
+        (subtitle): boolean => !!subtitle.controls.newSubtitle.value
       ).length
     })
   }
 
   /**
-   * Saves edited material details in the material service..
+   * New uploads make the next save a new version.
    */
-  saveMaterial(): void {
-    const changedMaterial: EducationalMaterialForm =
-      this.materialService.getEducationalMaterialEditForm()
-    changedMaterial.name = this.form.get('name').value
-    changedMaterial.fileDetails = this.materialDetailsArray.value
+  markVersioned(): void {
     if (this.newMaterialCount > 0 || this.newSubtitleCount > 0) {
-      this.isVersioned = true
+      this.form.controls.isVersioned.setValue(true)
     }
-    changedMaterial.isVersioned = this.isVersioned
-    this.materialService.setEducationalMaterialEditForm(changedMaterial)
   }
 
   /**
@@ -850,6 +681,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     this.submitted = true
 
     if (this.authService.hasUserData()) {
+      this.validateName()
       this.validateFiles()
       this.validateSubtitles()
       if (this.form.valid && !this.educationalMaterialID) {
@@ -865,7 +697,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
           } else if (this.newSubtitleCount > 0) {
             this.uploadSubtitles()
           } else {
-            this.saveMaterial()
+            this.markVersioned()
             this.redirectToNextTab()
           }
         } else {
@@ -881,7 +713,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
   private createDraft(): void {
     this.uploadInProgress = true
     this.saveError = ''
-    this.materialService.createEmptyEducationalMaterial(this.names.value).subscribe({
+    this.materialService.createEmptyEducationalMaterial(this.names.getRawValue()).subscribe({
       next: (id: number): void => {
         this.materialService.setEducationalMaterialID(id)
         this.createdDraft = true

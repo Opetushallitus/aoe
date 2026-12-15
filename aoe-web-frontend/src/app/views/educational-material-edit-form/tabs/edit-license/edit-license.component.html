@@ -1,6 +1,6 @@
-@if (material) {
+@if (form) {
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
-    <h2>{{ "forms.educationalResource.license.title" | translate }}</h2>
+    <h2>{{ "forms.educationalResource.license.title" | translate }}*</h2>
     @switch (lang) {
       @default {
         <p>
@@ -78,6 +78,7 @@
         </div>
       }
     }
+    <app-field-errors [control]="form.controls.license" [submitted]="submitted" [missing]="!form.controls.license.value" />
     <div class="row">
       <div class="col">
         <button type="button" class="btn btn-gray" (click)="previous()">{{ "forms.common.previous" | translate }}</button>

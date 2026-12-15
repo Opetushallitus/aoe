@@ -46,7 +46,6 @@ export class MainViewComponent implements OnInit {
       .subscribe((data: EducationalMaterialCard[]): void => {
         this.recentMaterials = data
       })
-    this.materialService.clearEducationalMaterialEditForm()
     this.materialService.clearEducationalMaterialID()
     this.materialService.clearUploadedFiles()
     this.materialService.clearUploadResponses()

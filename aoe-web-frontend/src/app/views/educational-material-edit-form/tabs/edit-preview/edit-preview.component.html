@@ -656,6 +656,9 @@
     @if (saveError) {
       <div class="alert alert-danger text-center" role="alert">{{ saveError }}</div>
     }
+    @if (materialForm.invalid) {
+      <div class="alert alert-danger text-center" role="alert">{{ "forms.common.invalidFields" | translate }}</div>
+    }
     <div class="row">
       <div class="col">
         <button type="button" class="btn btn-gray" (click)="previous()">
@@ -666,7 +669,7 @@
         <button type="button" class="btn btn-cancel" (click)="abort()">{{ "forms.common.abort" | translate }}</button>
       </div>
       <div class="col-auto">
-        <button type="submit" class="btn btn-blue" [disabled]="!check?.ok || form.invalid">
+        <button type="submit" class="btn btn-blue" [disabled]="!check?.ok || form.invalid || materialForm.invalid">
           {{ "forms.common.save" | translate }}
         </button>
       </div>

@@ -1,3 +1,5 @@
+import { MaterialFormGroup, shouldShowErrors } from '../../material-form'
+import { FieldErrorsComponent } from '../../field-errors.component'
 import {
   Component,
   EventEmitter,
@@ -6,41 +8,32 @@ import {
   OnInit,
   Output,
   TemplateRef,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
+  inject
 } from '@angular/core'
+import { toSignal } from '@angular/core/rxjs-interop'
 import { KeyValue, NgClass } from '@angular/common'
-import {
-  FormArray,
-  FormBuilder,
-  FormControl,
-  FormGroup,
-  Validators,
-  ReactiveFormsModule
-} from '@angular/forms'
+import { AbstractControl, ReactiveFormsModule } from '@angular/forms'
 import { Router } from '@angular/router'
 import { Title } from '@angular/platform-browser'
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { ImageCroppedEvent, ImageCropperComponent } from 'ngx-image-cropper'
 import { Subscription } from 'rxjs'
-import {
-  addCustomItem,
-  descriptionValidator,
-  textInputValidator
-} from '../../../../shared/shared.module'
-import { EducationalMaterialForm } from '@models/educational-material-form'
+import { addCustomItem } from '../../../../shared/shared.module'
 import { LearningResourceType } from '@models/koodisto/learning-resource-type'
 import { EducationalRole } from '@models/koodisto/educational-role'
 import { EducationalUse } from '@models/koodisto/educational-use'
 import { UploadMessage } from '@models/upload-message'
-import { Author } from '@models/material/author'
 import { KoodistoService } from '@services/koodisto.service'
 import { MaterialService } from '@services/material.service'
-import { validatorParams } from '@constants/validator-params'
 import { FocusRemoverDirective } from '../../../../directives/focus-remover.directive'
 import { ProgressbarComponent } from 'ngx-bootstrap/progressbar'
 import { NgSelectComponent } from '@ng-select/ng-select'
 import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-button.component'
+import { authorGroup, organizationGroup } from '../../material-form'
+import { FeatureService } from '@services/feature.service'
+import { PublishCheck, publishCheck } from '../../../../shared/publish-check'
 
 @Component({
   selector: 'app-tabs-edit-basic-details',
@@ -48,6 +41,7 @@ import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-butto
   styleUrls: ['./edit-basic-details.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    FieldErrorsComponent,
     ReactiveFormsModule,
     FocusRemoverDirective,
     ImageCropperComponent,
@@ -59,16 +53,17 @@ import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-butto
   ]
 })
 export class EditBasicDetailsComponent implements OnInit, OnDestroy {
-  @Input() material: EducationalMaterialForm
+  @Input() form: MaterialFormGroup['controls']['basic']
   @Input() materialId: number
   @Input() tabId: number
-  form: FormGroup
   lang: string = this.translate.getCurrentLang()
   otherLangs: string[]
   translationsModalRef: BsModalRef
   thumbnailModalRef: BsModalRef
   exampleDescriptionModalRef: BsModalRef
   submitted = false
+  showErrors = (control: AbstractControl) => shouldShowErrors(control, this.submitted)
+  newMaterialForm = toSignal(inject(FeatureService).newMaterialForm$, { initialValue: false })
   addCustomItem = addCustomItem
   organizationSubscription: Subscription
   organizations: KeyValue<string, string>[]
@@ -83,13 +78,10 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
   uploadResponse: UploadMessage = { status: '', message: 0 }
   imageChangedEvent: any = ''
   croppedImage: ImageCroppedEvent
-  thumbnailSrc: string
   @Output() abortEdit = new EventEmitter()
 
   constructor(
-    private fb: FormBuilder,
     private translate: TranslateService,
-    private materialService: MaterialService,
     private modalService: BsModalService,
     private koodistoSvc: KoodistoService,
     private router: Router,
@@ -99,28 +91,6 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.setTitle()
-
-    this.form = this.fb.group({
-      keywords: this.fb.control(null),
-      authors: this.fb.array([]),
-      learningResourceTypes: this.fb.control(null),
-      educationalRoles: this.fb.control(null),
-      educationalUses: this.fb.control(null),
-      description: this.fb.group({
-        fi: this.fb.control(null, [
-          Validators.maxLength(validatorParams.description.maxLength),
-          descriptionValidator()
-        ]),
-        sv: this.fb.control(null, [
-          Validators.maxLength(validatorParams.description.maxLength),
-          descriptionValidator()
-        ]),
-        en: this.fb.control(null, [
-          Validators.maxLength(validatorParams.description.maxLength),
-          descriptionValidator()
-        ])
-      })
-    })
 
     this.updateLanguages()
 
@@ -136,18 +106,6 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
       this.setTitle()
       this.updateLanguages()
     })
-
-    if (!this.materialService.getEducationalMaterialEditForm()) {
-      this.form.patchValue(this.material)
-      this.patchAuthors(this.material.authors)
-    } else {
-      const editMaterial: EducationalMaterialForm =
-        this.materialService.getEducationalMaterialEditForm()
-      this.form.patchValue(editMaterial)
-      this.patchAuthors(editMaterial.authors)
-    }
-
-    this.thumbnailSrc = this.material.thumbnail
 
     // organizations
     this.organizationSubscription = this.koodistoSvc.organizations$.subscribe(
@@ -191,10 +149,6 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.form.dirty && this.form.valid) {
-      this.saveData()
-    }
-
     this.organizationSubscription.unsubscribe()
     this.keywordSubscription.unsubscribe()
     this.learningResourceTypeSubscription.unsubscribe()
@@ -220,20 +174,17 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
     this.otherLangs = this.translate.getLangs().filter((lang: string) => lang !== this.lang)
   }
 
-  get authorsArray(): FormArray {
-    return this.form.get('authors') as FormArray
+  get thumbnailSrc(): string {
+    return this.form.controls.thumbnail.value
   }
 
-  get keywordsCtrl(): FormControl {
-    return this.form.get('keywords') as FormControl
+  get missing(): PublishCheck['invalid'] {
+    const newForm = this.newMaterialForm()
+    return publishCheck(this.form.value, { newForm, legacyUpperSecondary: !newForm }).invalid
   }
 
-  get learningResourceTypesCtrl(): FormControl {
-    return this.form.get('learningResourceTypes') as FormControl
-  }
-
-  get descriptionCtrl(): FormGroup {
-    return this.form.get('description') as FormGroup
+  get descriptionCtrl() {
+    return this.form.controls.description
   }
 
   /**
@@ -260,41 +211,20 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Uploads image to backend. Sets thumbnailSrc and updates thumbnail in session
-   * storage. Closes thumbnail modal.
+   * Uploads image to backend, sets the thumbnail and closes the thumbnail modal.
    */
   uploadImage(): void {
     if (this.croppedImage.base64) {
       this.materialSvc.uploadImage(this.croppedImage.base64, this.materialId).subscribe(
         (res: UploadMessage) => {
           this.uploadResponse = res
-          this.thumbnailSrc = this.croppedImage.base64
-          const changedMaterial: EducationalMaterialForm =
-            this.materialService.getEducationalMaterialEditForm()
-              ? this.materialService.getEducationalMaterialEditForm()
-              : this.material
-          changedMaterial.thumbnail = this.croppedImage.base64
-          this.materialService.setEducationalMaterialEditForm(changedMaterial)
+          this.form.controls.thumbnail.setValue(this.croppedImage.base64)
           // close modal
           this.thumbnailModalRef.hide()
         },
         (err) => console.error(err)
       )
     }
-  }
-
-  /**
-   * Patches authors array.
-   * @param authors
-   */
-  patchAuthors(authors: Author[]): void {
-    authors.forEach((author: Author) => {
-      if (author.author) {
-        this.authorsArray.push(this.createAuthor(author))
-      } else {
-        this.authorsArray.push(this.createOrganization(author))
-      }
-    })
   }
 
   /**
@@ -309,43 +239,17 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Creates author FormGroup.
-   * @param {Author} author
-   * @returns {FormGroup}
-   */
-  createAuthor(author?: Author): FormGroup {
-    return this.fb.group({
-      author: this.fb.control(author?.author ?? null, [
-        Validators.maxLength(validatorParams.author.author.maxLength),
-        textInputValidator()
-      ]),
-      organization: this.fb.control(author?.organization ?? null)
-    })
-  }
-
-  /**
-   * Creates organization FormGroup.
-   * @param {Author} organization
-   * @returns {FormGroup}
-   */
-  createOrganization(organization?: Author): FormGroup {
-    return this.fb.group({
-      organization: this.fb.control(organization?.organization ?? null)
-    })
-  }
-
-  /**
    * Adds author to authors array.
    */
   addAuthor(): void {
-    this.authorsArray.push(this.createAuthor())
+    this.form.controls.authors.push(authorGroup())
   }
 
   /**
    * Adds organization author to authors array.
    */
   addOrganization(): void {
-    this.authorsArray.push(this.createOrganization())
+    this.form.controls.authors.push(organizationGroup())
   }
 
   /**
@@ -353,7 +257,7 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
    * @param {number} i
    */
   removeAuthor(i: number): void {
-    this.authorsArray.removeAt(i)
+    this.form.controls.authors.removeAt(i)
     this.form.markAsDirty()
   }
 
@@ -370,22 +274,11 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
 
   onSubmit(): void {
     this.submitted = true
+    this.form.markAllAsTouched()
 
     if (this.form.valid) {
       void this.router.navigate(['/muokkaa-oppimateriaalia', this.materialId, this.tabId + 1])
     }
-  }
-
-  saveData(): void {
-    const changedMaterial: EducationalMaterialForm =
-      this.materialService.getEducationalMaterialEditForm() || this.material
-    changedMaterial.authors = this.authorsArray.value
-    changedMaterial.keywords = this.keywordsCtrl.value
-    changedMaterial.learningResourceTypes = this.learningResourceTypesCtrl.value
-    changedMaterial.educationalRoles = this.form.get('educationalRoles').value
-    changedMaterial.educationalUses = this.form.get('educationalUses').value
-    changedMaterial.description = this.form.get('description').value
-    this.materialService.setEducationalMaterialEditForm(changedMaterial)
   }
 
   /**

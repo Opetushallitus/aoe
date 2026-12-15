@@ -1,4 +1,4 @@
-@if (material) {
+@if (form) {
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
     <h2>{{ "forms.educationalResource.nav.extendedDetails" | translate }}</h2>
     <div class="row g-2">
@@ -55,29 +55,9 @@
               inputmode="numeric"
             [ngClass]="{
               'is-invalid':
-                typicalAgeRangeMinCtrl.invalid &&
-                (typicalAgeRangeMinCtrl.dirty || typicalAgeRangeMinCtrl.touched || submitted)
+                showErrors(form.controls.typicalAgeRange.controls.typicalAgeRangeMin)
             }" />
-            @if (
-              typicalAgeRangeMinCtrl.invalid &&
-              (typicalAgeRangeMinCtrl.dirty || typicalAgeRangeMinCtrl.touched || submitted)
-              ) {
-              <div
-                class="invalid-feedback">
-                @if (typicalAgeRangeMinCtrl.errors.min) {
-                  <div>{{ "forms.common.min" | translate }} 0</div>
-                }
-                @if (typicalAgeRangeMinCtrl.errors.pattern) {
-                  <div>{{ "forms.common.pattern.numeric" | translate }}</div>
-                }
-                @if (typicalAgeRangeMinCtrl.errors.maxlength) {
-                  <div>
-                    {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                    typicalAgeRangeMinCtrl.errors.maxlength.requiredLength } }}
-                  </div>
-                }
-              </div>
-            }
+            <app-field-errors [control]="form.controls.typicalAgeRange.controls.typicalAgeRangeMin" [submitted]="submitted" pattern="numeric" />
           </div>
           <div class="col-auto">&ndash;</div>
           <div class="col">
@@ -92,29 +72,9 @@
               inputmode="numeric"
             [ngClass]="{
               'is-invalid':
-                typicalAgeRangeMaxCtrl.invalid &&
-                (typicalAgeRangeMaxCtrl.dirty || typicalAgeRangeMaxCtrl.touched || submitted)
+                showErrors(form.controls.typicalAgeRange.controls.typicalAgeRangeMax)
             }" />
-            @if (
-              typicalAgeRangeMaxCtrl.invalid &&
-              (typicalAgeRangeMaxCtrl.dirty || typicalAgeRangeMaxCtrl.touched || submitted)
-              ) {
-              <div
-                class="invalid-feedback">
-                @if (typicalAgeRangeMaxCtrl.errors.min) {
-                  <div>{{ "forms.common.min" | translate }} 0</div>
-                }
-                @if (typicalAgeRangeMaxCtrl.errors.pattern) {
-                  <div>{{ "forms.common.pattern.numeric" | translate }}</div>
-                }
-                @if (typicalAgeRangeMaxCtrl.errors.maxlength) {
-                  <div>
-                    {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                    typicalAgeRangeMaxCtrl.errors.maxlength.requiredLength } }}
-                  </div>
-                }
-              </div>
-            }
+            <app-field-errors [control]="form.controls.typicalAgeRange.controls.typicalAgeRangeMax" [submitted]="submitted" pattern="numeric" />
           </div>
         </div>
       </div>
@@ -128,24 +88,9 @@
           id="timeRequired"
           formControlName="timeRequired"
         [ngClass]="{
-          'is-invalid': timeRequiredCtrl.invalid && (timeRequiredCtrl.dirty || timeRequiredCtrl.touched || submitted)
+          'is-invalid': showErrors(form.controls.timeRequired)
         }" />
-        @if (timeRequiredCtrl.invalid && (timeRequiredCtrl.dirty || timeRequiredCtrl.touched || submitted)) {
-          <div
-            class="invalid-feedback">
-            @if (timeRequiredCtrl.errors.invalidCharacters) {
-              <div>
-                {{ "forms.errors.textInput.characters" | translate }}
-              </div>
-            }
-            @if (timeRequiredCtrl.errors.maxlength) {
-              <div>
-                {{ "forms.errors.common.maxLength" | translate: { maxLength: timeRequiredCtrl.errors.maxlength.requiredLength
-                } }}
-              </div>
-            }
-          </div>
-        }
+        <app-field-errors [control]="form.controls.timeRequired" [submitted]="submitted" />
         <small id="timeRequired-help" class="form-text text-muted">
           {{ "forms.helpTexts.timeRequired" | translate }}
         </small>

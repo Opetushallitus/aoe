@@ -15,6 +15,7 @@ import { Title } from '@angular/platform-browser'
 import { CdkDragDrop, moveItemInArray, CdkDropList, CdkDrag } from '@angular/cdk/drag-drop'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { EducationalMaterialForm } from '@models/educational-material-form'
+import { MaterialFormGroup, toMaterial } from '../../material-form'
 import { AlignmentObjectExtended } from '@models/alignment-object-extended'
 import {
   AttachmentDetail,
@@ -45,6 +46,8 @@ import { DatePipe } from '@angular/common'
   ]
 })
 export class EditPreviewComponent implements OnInit {
+  @Input() material: EducationalMaterialForm
+  @Input() materialForm: MaterialFormGroup
   @Input() tabId: number
   @Input() materialId: number
   form: FormGroup
@@ -78,10 +81,10 @@ export class EditPreviewComponent implements OnInit {
         this.lang = event.lang
         this.setTitle()
       })
-    this.previewMaterial = this.materialService.getEducationalMaterialEditForm()
     this.featureService.newMaterialForm$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((enabled) => {
+        this.previewMaterial = toMaterial(this.material, this.materialForm, enabled)
         this.check = publishCheck(
           {
             ...this.previewMaterial,
@@ -90,15 +93,14 @@ export class EditPreviewComponent implements OnInit {
           },
           { newForm: enabled, legacyUpperSecondary: !enabled }
         )
+        const ageRange = this.previewMaterial.typicalAgeRange
+        if (
+          ageRange?.typicalAgeRangeMin !== undefined ||
+          ageRange?.typicalAgeRangeMax !== undefined
+        ) {
+          this.typicalAgeRange = `${ageRange.typicalAgeRangeMin ?? ''} - ${ageRange.typicalAgeRangeMax ?? ''}`
+        }
       })
-    if (
-      this.previewMaterial?.typicalAgeRange?.typicalAgeRangeMin ||
-      this.previewMaterial?.typicalAgeRange?.typicalAgeRangeMax
-    ) {
-      this.typicalAgeRange = `${this.previewMaterial?.typicalAgeRange?.typicalAgeRangeMin ?? ''} - ${
-        this.previewMaterial?.typicalAgeRange?.typicalAgeRangeMax ?? ''
-      }`
-    }
   }
 
   setTitle(): void {
@@ -117,6 +119,11 @@ export class EditPreviewComponent implements OnInit {
    */
   drop(event: CdkDragDrop<any>): void {
     moveItemInArray(this.previewMaterial.fileDetails, event.previousIndex, event.currentIndex)
+    const fileDetails = this.materialForm.controls.files.controls.fileDetails
+    const moved = fileDetails.at(event.previousIndex)
+    fileDetails.removeAt(event.previousIndex)
+    fileDetails.insert(event.currentIndex, moved)
+    fileDetails.markAsDirty()
   }
 
   /**
@@ -126,12 +133,11 @@ export class EditPreviewComponent implements OnInit {
   onSubmit(): void {
     this.submitted = true
 
-    if (this.check?.ok && this.form.valid) {
+    if (this.check?.ok && this.form.valid && this.materialForm.valid) {
       this.canDeactivate = true
       this.saveError = ''
-      // The request body is assembled by deleting fields as they are consumed. previewMaterial
-      // is the very object held in the shared edit-form store, so mutating it here would strip
-      // the wizard state and leave nothing to retry with when the save fails.
+      // The request body is assembled by deleting fields as they are consumed; clone so a
+      // failed save leaves previewMaterial intact for a retry.
       const material = structuredClone(this.previewMaterial)
 
       let alignmentObjects: AlignmentObjectExtended[] = []
@@ -418,8 +424,7 @@ export class EditPreviewComponent implements OnInit {
         .subscribe({
           error: (err) => {
             console.error(err)
-            // Leave the user on the preview with their data intact so they can retry; the
-            // wizard state is untouched because the body was built from a clone.
+            // Leave the user on the preview with their data intact so they can retry.
             this.canDeactivate = false
             this.saveError = this.translate.instant('forms.common.saveError')
           },
@@ -427,7 +432,6 @@ export class EditPreviewComponent implements OnInit {
             this.router
               .navigate(['/materiaali', this.materialService.getEducationalMaterialID()])
               .then(() => {
-                this.materialService.clearEducationalMaterialEditForm()
                 this.materialService.clearEducationalMaterialID()
                 this.materialService.clearUploadedFiles()
                 this.materialService.clearUploadResponses()

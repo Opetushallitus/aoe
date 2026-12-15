@@ -264,6 +264,7 @@
       "uploadActive": "Materiaalin lataus käynnissä",
       "uploadError": "Osa latauksista keskeytyi tai epäonnistui",
       "saveError": "Tallennus epäonnistui. Yritä uudelleen.",
+      "invalidFields": "Korjaa aiempien välilehtien virheelliset kentät ennen tallennusta.",
       "uploadTimeout": "Yhteys aikakatkaistiin. Yritä uudelleen.",
       "uploadEncrypted": "Salasanalla suojatut tai salatut tiedostot eivät ole sallittuja"
     },

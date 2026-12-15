@@ -1,4 +1,4 @@
-@if (educationalMaterialEditForm) {
+@if (form) {
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
     <h2>{{ "forms.educationalResource.nav.files" | translate }}</h2>
     <div class="form-group">
@@ -11,24 +11,12 @@
             class="form-control"
             id="name"
             [formControl]="nameCtrl"
-            [attr.aria-invalid]="nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted)"
+            [attr.aria-invalid]="showErrors(nameCtrl)"
             [attr.aria-describedby]="
-              nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted) ? 'name-error' : undefined
+              showErrors(nameCtrl) ? 'name-error' : undefined
             "
-            [ngClass]="{ 'is-invalid': nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted) }" />
-          @if (nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted)) {
-            <div id="name-error" class="invalid-feedback">
-              @if (nameCtrl.errors.invalidCharacters) {
-                <div>{{ "forms.errors.textInput.characters" | translate }}</div>
-              }
-              @if (nameCtrl.errors.maxlength) {
-                <div>
-                  {{ "forms.errors.common.maxLength" | translate: { maxLength: nameCtrl.errors['maxlength']['requiredLength']
-                  } }}
-                </div>
-              }
-            </div>
-          }
+            [ngClass]="{ 'is-invalid': showErrors(nameCtrl) }" />
+          <app-field-errors [control]="nameCtrl" [submitted]="submitted" errorId="name-error" />
         </div>
         <div class="col-auto">
           <button
@@ -68,26 +56,8 @@
               [formControlName]="otherLangs[0]"
             [ngClass]="{
               'is-invalid':
-              names.get(otherLangs[0]).invalid &&
-              (names.get(otherLangs[0]).dirty || names.get(otherLangs[0]).touched || submitted)}" />
-            @if (
-              names.get(otherLangs[0]).invalid &&
-              (names.get(otherLangs[0]).dirty || names.get(otherLangs[0]).touched || submitted)) {
-              <div
-                class="invalid-feedback">
-                @if (names.get(otherLangs[0]).errors.invalidCharacters) {
-                  <div>
-                    {{ "forms.errors.textInput.characters" | translate }}
-                  </div>
-                }
-                @if (names.get(otherLangs[0]).errors.maxlength) {
-                  <div>
-                    {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                    names.get(otherLangs[0]).errors['maxlength']['requiredLength'] } }}
-                  </div>
-                }
-              </div>
-            }
+              showErrors(names.get(otherLangs[0]))}" />
+            <app-field-errors [control]="names.get(otherLangs[0])" [submitted]="submitted" />
           </div>
           <div class="form-group">
             <label for="name3">
@@ -100,26 +70,8 @@
               [formControlName]="otherLangs[1]"
             [ngClass]="{
               'is-invalid':
-              names.get(otherLangs[1]).invalid &&
-              (names.get(otherLangs[1]).dirty || names.get(otherLangs[1]).touched || submitted)}" />
-            @if (
-              names.get(otherLangs[1]).invalid &&
-              (names.get(otherLangs[1]).dirty || names.get(otherLangs[1]).touched || submitted)) {
-              <div
-                class="invalid-feedback">
-                @if (names.get(otherLangs[1]).errors.invalidCharacters) {
-                  <div>
-                    {{ "forms.errors.textInput.characters" | translate }}
-                  </div>
-                }
-                @if (names.get(otherLangs[1]).errors.maxlength) {
-                  <div>
-                    {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                    names.get(otherLangs[1]).errors['maxlength']['requiredLength'] } }}
-                  </div>
-                }
-              </div>
-            }
+              showErrors(names.get(otherLangs[1]))}" />
+            <app-field-errors [control]="names.get(otherLangs[1])" [submitted]="submitted" />
           </div>
         </div>
         <div class="modal-footer">
@@ -163,12 +115,12 @@
                       <button
                         class="btn btn-outline-gray"
                         type="button"
-                        (click)="showReplaceInput[i] = !showReplaceInput[i]">
+                        (click)="toggleReplace(material)">
                         {{ "forms.common.replaceFile" | translate }}
                       </button>
                     </div>
                   </ng-container>
-                  @if (showReplaceInput[i]) {
+                  @if (replacing.has(material)) {
                     <label for="{{ 'newFile' + i }}">
                       {{ "forms.educationalResource.files.file.inputs.file.label" | translate }}*
                     </label>
@@ -204,11 +156,11 @@
                       class="btn btn-outline-gray"
                       data-testid="replaceLinkButton"
                       type="button"
-                      (click)="showReplaceInput[i] = !showReplaceInput[i]">
+                      (click)="toggleReplace(material)">
                       {{ "forms.common.replaceLink" | translate }}
                     </button>
                   </div>
-                  @if (showReplaceInput[i]) {
+                  @if (replacing.has(material)) {
                     <label for="{{ 'newLink' + i }}">
                       {{ "forms.educationalResource.files.file.inputs.link.label" | translate }}*
                     </label>
@@ -220,25 +172,9 @@
                       formControlName="newLink"
                   [ngClass]="{
                     'is-invalid':
-                    material.get('newLink').invalid &&
-                    (material.get('newLink').dirty || material.get('newLink').touched || submitted)
+                    showErrors(material.get('newLink'))
                     }" />
-                    @if (
-                      material.get('newLink').invalid &&
-                      (material.get('newLink').dirty || material.get('newLink').touched || submitted)) {
-                      <div
-                        class="invalid-feedback">
-                        @if (material.get('newLink').errors.pattern) {
-                          <div>{{ "forms.common.pattern.url" | translate }}</div>
-                        }
-                        @if (material.get('newLink').errors.maxlength) {
-                          <div>
-                            {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                            material.get("newLink").errors['maxlength']['requiredLength'] } }}
-                          </div>
-                        }
-                      </div>
-                    }
+                    <app-field-errors [control]="material.get('newLink')" [submitted]="submitted" pattern="url" />
                   }
                 </div>
               }
@@ -257,8 +193,7 @@
                   [labelForId]="'language' + i"
                 formControlName="language"></ng-select>
                 @if (
-                  material.get('language').invalid &&
-                  (material.get('language').dirty || material.get('language').touched || submitted)) {
+                  showErrors(material.get('language'))) {
                   @if (material.get('language').errors.required) {
                     <div>
                       <small class="text-danger">{{ "forms.common.required" | translate }}</small>
@@ -281,35 +216,8 @@
                   [formControl]="$any(material.get('displayName.' + lang))"
               [ngClass]="{
                 'is-invalid':
-                materialDetailsArray.at(i).get('displayName.' + lang).invalid &&
-                (materialDetailsArray.at(i).get('displayName.' + lang).dirty ||
-                materialDetailsArray.at(i).get('displayName.' + lang).touched ||
-                submitted)}" />
-                @if (
-                  materialDetailsArray.at(i).get('displayName.' + lang).invalid &&
-                  (materialDetailsArray.at(i).get('displayName.' + lang).dirty ||
-                  materialDetailsArray.at(i).get('displayName.' + lang).touched ||
-                  submitted)) {
-                  <div
-                    class="invalid-feedback">
-                    @if (materialDetailsArray.at(i).get('displayName.' + lang).errors.required) {
-                      <div>
-                        {{ "forms.common.required" | translate }}
-                      </div>
-                    }
-                    @if (materialDetailsArray.at(i).get('displayName.' + lang).errors.invalidCharacters) {
-                      <div>
-                        {{ "forms.errors.textInput.characters" | translate }}
-                      </div>
-                    }
-                    @if (materialDetailsArray.at(i).get('displayName.' + lang).errors.maxlength) {
-                      <div>
-                        {{ "forms.errors.common.maxLength" | translate : { maxLength:
-                        materialDetailsArray.at(i).get("displayName." + lang).errors['maxlength']['requiredLength'] } }}
-                      </div>
-                    }
-                  </div>
-                }
+                showErrors(materialDetailsArray.at(i).get('displayName.' + lang))}" />
+                <app-field-errors [control]="materialDetailsArray.at(i).get('displayName.' + lang)" [submitted]="submitted" />
               </div>
               <div class="form-group col-auto">
                 <button
@@ -356,31 +264,8 @@
                       [formControlName]="otherLangs[0]"
                   [ngClass]="{
                     'is-invalid':
-                    materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).invalid &&
-                    (materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).dirty ||
-                    materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).touched ||
-                    submitted)}" />
-                    @if (
-                      materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).invalid &&
-                      (materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).dirty ||
-                      materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).touched ||
-                      submitted)) {
-                      <div
-                        class="invalid-feedback">
-                        @if (materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).errors.invalidCharacters) {
-                          <div>
-                            {{ "forms.errors.textInput.characters" | translate }}
-                          </div>
-                        }
-                        @if (materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).errors.maxlength) {
-                          <div>
-                            {{ "forms.errors.common.maxLength" | translate : { maxLength:
-                            materialDetailsArray.at(i).get("displayName." + otherLangs[0]).errors['maxlength']['requiredLength']
-                            } }}
-                          </div>
-                        }
-                      </div>
-                    }
+                    showErrors(materialDetailsArray.at(i).get('displayName.' + otherLangs[0]))}" />
+                    <app-field-errors [control]="materialDetailsArray.at(i).get('displayName.' + otherLangs[0])" [submitted]="submitted" />
                   </div>
                   <div class="form-group">
                     <label for="{{ 'displayName3' + i }}">
@@ -393,31 +278,8 @@
                       [formControlName]="otherLangs[1]"
                   [ngClass]="{
                     'is-invalid':
-                    materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).invalid &&
-                    (materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).dirty ||
-                    materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).touched ||
-                    submitted)}" />
-                    @if (
-                      materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).invalid &&
-                      (materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).dirty ||
-                      materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).touched ||
-                      submitted)) {
-                      <div
-                        class="invalid-feedback">
-                        @if (materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).errors.invalidCharacters) {
-                          <div>
-                            {{ "forms.errors.textInput.characters" | translate }}
-                          </div>
-                        }
-                        @if (materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).errors.maxlength) {
-                          <div>
-                            {{ "forms.errors.common.maxLength" | translate : { maxLength:
-                            materialDetailsArray.at(i).get("displayName." + otherLangs[1]).errors['maxlength']['requiredLength']
-                            } }}
-                          </div>
-                        }
-                      </div>
-                    }
+                    showErrors(materialDetailsArray.at(i).get('displayName.' + otherLangs[1]))}" />
+                    <app-field-errors [control]="materialDetailsArray.at(i).get('displayName.' + otherLangs[1])" [submitted]="submitted" />
                   </div>
                 </div>
                 <div class="modal-footer">
@@ -436,7 +298,7 @@
               <!--/modal-->
             </div>
             <!--/displayName-->
-            @if (videoFiles.includes(i)) {
+            @if (isVideo(material)) {
               @for (subtitle of material.get('subtitles')['controls']; track subtitle; let j = $index; let isLast = $last) {
                 <div
                   class="border-top pt-1"
@@ -459,12 +321,12 @@
                               <button
                                 class="btn btn-outline-gray"
                                 type="button"
-                                (click)="showReplaceSubtitleInput[i][j] = !showReplaceSubtitleInput[i][j]">
+                                (click)="toggleReplace(subtitle)">
                                 {{ "forms.common.replaceFile" | translate }}
                               </button>
                             </div>
                           </ng-container>
-                          @if (showReplaceSubtitleInput[i][j]) {
+                          @if (replacing.has(subtitle)) {
                             <label for="{{ 'replaceSubtitle' + i }}">
                               {{ "forms.educationalResource.files.file.inputs.subtitles.subtitle" | translate }}*
                             </label>
@@ -501,31 +363,8 @@
                           formControlName="label"
                     [ngClass]="{
                       'is-invalid':
-                      subtitle.get('label').invalid &&
-                      (subtitle.get('label')['dirty'] || subtitle.get('label').touched || submitted)}" />
-                        @if (
-                          subtitle.get('label').invalid &&
-                          (subtitle.get('label')['dirty'] || subtitle.get('label').touched || submitted)) {
-                          <div
-                            class="invalid-feedback">
-                            @if (subtitle.get('label').errors['required']) {
-                              <div>
-                                {{ "forms.common.required" | translate }}
-                              </div>
-                            }
-                            @if (subtitle.get('label').errors['invalidCharacters']) {
-                              <div>
-                                {{ "forms.errors.textInput.characters" | translate }}
-                              </div>
-                            }
-                            @if (subtitle.get('label').errors['maxlength']) {
-                              <div>
-                                {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                                subtitle.get("label").errors['maxlength']['requiredLength'] } }}
-                              </div>
-                            }
-                          </div>
-                        }
+                      showErrors(subtitle.get('label'))}" />
+                        <app-field-errors [control]="subtitle.get('label')" [submitted]="submitted" />
                       </div>
                       <!--/label-->
                       <div class="form-group col-sm-4 col-lg order-3">
@@ -540,8 +379,7 @@
                           [labelForId]="'srclang' + i + j"
                         formControlName="srclang"></ng-select>
                         @if (
-                          subtitle.get('srclang').invalid &&
-                          (subtitle.get('srclang')['dirty'] || subtitle.get('srclang').touched || submitted)) {
+                          showErrors(subtitle.get('srclang'))) {
                           @if (subtitle.get('srclang')['errors']['required']) {
                             <div>
                               <small class="text-danger">{{ "forms.common.required" | translate }}</small>
@@ -632,24 +470,8 @@
                     formControlName="newLink"
                 [ngClass]="{
                   'is-invalid':
-                    material.get('newLink').invalid &&
-                    (material.get('newLink').dirty || material.get('newLink').touched || submitted)}" />
-                  @if (
-                    material.get('newLink').invalid &&
-                    (material.get('newLink').dirty || material.get('newLink').touched || submitted)) {
-                    <div
-                      class="invalid-feedback">
-                      @if (material.get('newLink').errors.pattern) {
-                        <div>{{ "forms.common.pattern.url" | translate }}</div>
-                      }
-                      @if (material.get('newLink').errors.maxlength) {
-                        <div>
-                          {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                          material.get("newLink").errors['maxlength']['requiredLength'] } }}
-                        </div>
-                      }
-                    </div>
-                  }
+                    showErrors(material.get('newLink'))}" />
+                  <app-field-errors [control]="material.get('newLink')" [submitted]="submitted" pattern="url" />
                 </div>
               }
               <!--/link-->
@@ -666,8 +488,7 @@
                   [labelForId]="'language' + i"
                 formControlName="language"></ng-select>
                 @if (
-                  material.get('language').invalid &&
-                  (material.get('language').dirty || material.get('language').touched || submitted)) {
+                  showErrors(material.get('language'))) {
                   @if (material.get('language').errors.required) {
                     <div>
                       <small class="text-danger">{{ "forms.common.required" | translate }}</small>
@@ -690,35 +511,8 @@
                   [formControl]="$any(material.get('displayName.' + lang))"
                 [ngClass]="{
                   'is-invalid':
-                    materialDetailsArray.at(i).get('displayName.' + lang).invalid &&
-                    (materialDetailsArray.at(i).get('displayName.' + lang).dirty ||
-                    materialDetailsArray.at(i).get('displayName.' + lang).touched ||
-                    submitted)}" />
-                @if (
-                  materialDetailsArray.at(i).get('displayName.' + lang).invalid &&
-                  (materialDetailsArray.at(i).get('displayName.' + lang).dirty ||
-                  materialDetailsArray.at(i).get('displayName.' + lang).touched ||
-                  submitted)) {
-                  <div
-                    class="invalid-feedback">
-                    @if (materialDetailsArray.at(i).get('displayName.' + lang).errors.required) {
-                      <div>
-                        {{ "forms.common.required" | translate }}
-                      </div>
-                    }
-                    @if (materialDetailsArray.at(i).get('displayName.' + lang).errors.invalidCharacters) {
-                      <div>
-                        {{ "forms.errors.textInput.characters" | translate }}
-                      </div>
-                    }
-                    @if (materialDetailsArray.at(i).get('displayName.' + lang).errors.maxlength) {
-                      <div>
-                        {{ "forms.errors.common.maxLength" | translate : { maxLength:
-                        materialDetailsArray.at(i).get("displayName." + lang).errors['maxlength']['requiredLength'] } }}
-                      </div>
-                    }
-                  </div>
-                }
+                    showErrors(materialDetailsArray.at(i).get('displayName.' + lang))}" />
+                <app-field-errors [control]="materialDetailsArray.at(i).get('displayName.' + lang)" [submitted]="submitted" />
               </div>
               <div class="form-group col-auto">
                 <button
@@ -765,31 +559,8 @@
                       [formControlName]="otherLangs[0]"
                     [ngClass]="{
                       'is-invalid':
-                        materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).invalid &&
-                        (materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).dirty ||
-                          materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).touched ||
-                          submitted)}" />
-                    @if (materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).invalid &&
-                      (materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).dirty ||
-                      materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).touched ||
-                      submitted)) {
-                      <div
-                        class="invalid-feedback">
-                        @if (materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).errors.invalidCharacters) {
-                          <div
-                            >
-                            {{ "forms.errors.textInput.characters" | translate }}
-                          </div>
-                        }
-                        @if (materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).errors.maxlength) {
-                          <div>
-                            {{ "forms.errors.common.maxLength" | translate : { maxLength:
-                            materialDetailsArray.at(i).get("displayName." +
-                            otherLangs[0]).errors['maxlength']['requiredLength'] } }}
-                          </div>
-                        }
-                      </div>
-                    }
+                        showErrors(materialDetailsArray.at(i).get('displayName.' + otherLangs[0]))}" />
+                    <app-field-errors [control]="materialDetailsArray.at(i).get('displayName.' + otherLangs[0])" [submitted]="submitted" />
                   </div>
                   <div class="form-group">
                     <label for="{{ 'displayName3' + i }}">
@@ -802,32 +573,8 @@
                       [formControlName]="otherLangs[1]"
                     [ngClass]="{
                       'is-invalid':
-                        materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).invalid &&
-                        (materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).dirty ||
-                          materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).touched ||
-                          submitted)}" />
-                    @if (
-                      materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).invalid &&
-                      (materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).dirty ||
-                      materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).touched ||
-                      submitted)) {
-                      <div
-                        class="invalid-feedback">
-                        @if (materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).errors.invalidCharacters) {
-                          <div
-                            >
-                            {{ "forms.errors.textInput.characters" | translate }}
-                          </div>
-                        }
-                        @if (materialDetailsArray.at(i).get('displayName.' + otherLangs[1]).errors.maxlength) {
-                          <div>
-                            {{ "forms.errors.common.maxLength" | translate : { maxLength:
-                            materialDetailsArray.at(i).get("displayName." +
-                            otherLangs[1]).errors['maxlength']['requiredLength'] } }}
-                          </div>
-                        }
-                      </div>
-                    }
+                        showErrors(materialDetailsArray.at(i).get('displayName.' + otherLangs[1]))}" />
+                    <app-field-errors [control]="materialDetailsArray.at(i).get('displayName.' + otherLangs[1])" [submitted]="submitted" />
                   </div>
                 </div>
                 <div class="modal-footer">
@@ -877,31 +624,8 @@
                           formControlName="label"
                       [ngClass]="{
                         'is-invalid':
-                          subtitle.get('label').invalid &&
-                          (subtitle.get('label')['dirty'] || subtitle.get('label').touched || submitted)}" />
-                        @if (
-                          subtitle.get('label').invalid &&
-                          (subtitle.get('label')['dirty'] || subtitle.get('label').touched || submitted)) {
-                          <div
-                            class="invalid-feedback">
-                            @if (subtitle.get('label')['errors']['required']) {
-                              <div>
-                                {{ "forms.common.required" | translate }}
-                              </div>
-                            }
-                            @if (subtitle.get('label')['errors']['invalidCharacters']) {
-                              <div>
-                                {{ "forms.errors.textInput.characters" | translate }}
-                              </div>
-                            }
-                            @if (subtitle.get('label')['errors']['maxlength']) {
-                              <div>
-                                {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                                subtitle.get("label")['errors']['maxlength']['requiredLength'] } }}
-                              </div>
-                            }
-                          </div>
-                        }
+                          showErrors(subtitle.get('label'))}" />
+                        <app-field-errors [control]="subtitle.get('label')" [submitted]="submitted" />
                       </div>
                       <!--/label-->
                       <div class="form-group col-sm-4 col-lg order-3">
@@ -916,8 +640,7 @@
                           [labelForId]="'newMaterialSrclang' + i + j"
                         formControlName="srclang"></ng-select>
                         @if (
-                          subtitle.get('srclang').invalid &&
-                          (subtitle.get('srclang')['dirty'] || subtitle.get('srclang').touched || submitted)) {
+                          showErrors(subtitle.get('srclang'))) {
                           @if (subtitle.get('srclang')['errors']['required']) {
                             <div>
                               <small class="text-danger">{{ "forms.common.required" | translate }}</small>

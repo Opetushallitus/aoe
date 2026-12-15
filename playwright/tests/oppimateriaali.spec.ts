@@ -582,6 +582,66 @@ test('luonnissa välilehden nimi tallentaa tiedostot kuten Seuraava ja avaa väl
   await expect(page.getByRole('textbox', { name: 'Tiedosto*' })).toHaveValue('blank.pdf')
 })
 
+test('virheellinen arvo säilyy välilehdeltä toiselle ja estää etenemisen ja tallennuksen', async ({
+  page
+}) => {
+  await Etusivu(page).goto()
+  const omat = await Etusivu(page).header.clickOmatMateriaalit()
+  const uusi = await omat.luoUusiMateriaali()
+  await uusi.form.oppimateriaalinNimi(uusi.randomMateriaaliNimi('Virheellinen arvo'))
+  await uusi.form.lisaaTiedosto()
+  const perustiedot = await uusi.form.seuraava()
+  const liianPitka = 'x'.repeat(2001)
+  await perustiedot.taytaKuvaus(liianPitka)
+
+  await page.getByRole('link', { name: 'Koulutustiedot' }).click()
+  await page.getByRole('link', { name: 'Perustiedot' }).click()
+  await expect(page.getByRole('textbox', { name: 'Kuvaus' })).toHaveValue(liianPitka)
+  await expect(page.getByText('Enintään 2000 merkkiä')).toBeVisible()
+  const perustiedotUrl = page.url()
+  await klikkaaSeuraava(page)
+  await expect(page).toHaveURL(perustiedotUrl)
+
+  await page.getByRole('link', { name: 'Esikatselu ja tallennus' }).click()
+  await page.getByText('Vakuutan että').click()
+  await expect(
+    page.getByText('Korjaa aiempien välilehtien virheelliset kentät ennen tallennusta.')
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tallenna' })).toBeDisabled()
+})
+
+test('seuraava ilman nimeä ja tiedostoa näyttää virheet ja jättää kentät täytettäviksi', async ({
+  page
+}) => {
+  await Etusivu(page).goto()
+  const omat = await Etusivu(page).header.clickOmatMateriaalit()
+  const uusi = await omat.luoUusiMateriaali()
+  await klikkaaSeuraava(page)
+
+  await expect(page.locator('#name-error')).toHaveText('Pakollinen')
+  await expect(page.getByText('Lisää vähintään yksi tiedosto tai linkki')).toBeVisible()
+  await uusi.form.oppimateriaalinNimi(uusi.randomMateriaaliNimi('Ei tiedostoa'))
+  await uusi.form.lisaaTiedosto()
+  await uusi.form.seuraava()
+
+  const pakollinen = page.getByText('Pakollinen', { exact: true })
+  // Next flags the empty required fields but still moves on; they show when the user comes back.
+  for (const [tab, puuttuvia] of [
+    [2, 4],
+    [3, 1],
+    [4, 0],
+    [5, 1]
+  ]) {
+    await page.waitForURL(new RegExp(`/${tab}$`))
+    await expect(pakollinen).toHaveCount(0)
+    await klikkaaSeuraava(page)
+    await page.waitForURL(new RegExp(`/${tab + 1}$`))
+    await page.getByRole('button', { name: 'Edellinen' }).click()
+    await expect(pakollinen).toHaveCount(puuttuvia)
+    await klikkaaSeuraava(page)
+  }
+})
+
 test('esikatselu näyttää puuttuvat pakolliset tiedot ja linkin niiden lisäämiseen', async ({
   page
 }) => {
@@ -651,12 +711,15 @@ test('tallentamattomista muutoksista kysytään ennen lomakkeelta poistumista', 
 
   const form = await avaaMuokkaus(page, id)
   const perustiedot = await form.seuraava()
-  const muokkausUrl = page.url()
   await perustiedot.taytaKuvaus('Tallentamaton kuvaus')
+  // The change sits on an earlier tab; the guard must still see it.
+  await perustiedot.seuraava()
+  const muokkausUrl = page.url()
 
   page.once('dialog', (dialog) => dialog.dismiss())
   await page.getByRole('link', { name: 'Omat oppimateriaalit' }).click()
   await expect(page).toHaveURL(muokkausUrl)
+  await page.getByRole('link', { name: 'Perustiedot' }).click()
   await expect(page.getByRole('textbox', { name: 'Kuvaus' })).toHaveValue('Tallentamaton kuvaus')
 
   const kysymys = new Promise<string>((resolve) =>

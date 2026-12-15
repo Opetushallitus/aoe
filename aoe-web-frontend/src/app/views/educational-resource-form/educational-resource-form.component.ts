@@ -161,7 +161,6 @@ export class EducationalResourceFormComponent implements OnInit, OnDestroy {
     this.aborting = true
     this.confirmModalRef.hide()
     const draftID = this.materialService.getEducationalMaterialID()
-    this.materialService.clearEducationalMaterialEditForm()
     this.materialService.clearEducationalMaterialID()
     this.materialService.clearUploadedFiles()
     this.materialService.clearUploadResponses()

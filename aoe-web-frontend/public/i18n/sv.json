@@ -264,6 +264,7 @@
       "uploadActive": "Uppladdning av material pågår",
       "uploadError": "Vissa uppladdningar avbröts eller misslyckades",
       "saveError": "Sparandet misslyckades. Försök igen.",
+      "invalidFields": "Rätta de felaktiga fälten på de tidigare flikarna innan du sparar.",
       "uploadTimeout": "Anslutningen tog för lång tid. Försök igen.",
       "uploadEncrypted": "Lösenordsskyddade eller krypterade filer är inte tillåtna"
     },

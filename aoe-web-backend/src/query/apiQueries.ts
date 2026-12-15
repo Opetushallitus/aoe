@@ -226,12 +226,13 @@ export const getEducationalMaterialMetadata = async (
     // Get all materials from material table if not published else get from version table.
     if (!isPublished) {
       query =
-        'SELECT m.id, m.materiallanguagekey AS language, link, filepath, originalfilename, filesize, ' +
+        'SELECT m.id, m.materiallanguagekey AS language, link, m.priority, filepath, originalfilename, filesize, ' +
         'mimetype, filekey, filebucket, pdfkey, fp.s3_object_prefix AS preview_prefix, fp.entry_path AS preview_entry_path, fp.record_id IS NOT NULL AS preview_extracted' +
         ' FROM material AS m ' +
         'LEFT JOIN record AS r ON m.id = r.materialid ' +
         'LEFT JOIN file_preview AS fp ON fp.record_id = r.id AND fp.source_file_key = r.filekey AND fp.success ' +
-        'WHERE m.educationalmaterialid = $1 AND m.obsoleted = 0'
+        'WHERE m.educationalmaterialid = $1 AND m.obsoleted = 0 ' +
+        'ORDER BY m.priority, m.id'
       response = await t.any(query, [eduMaterialId])
     } else {
       if (req.params.publishedat) {

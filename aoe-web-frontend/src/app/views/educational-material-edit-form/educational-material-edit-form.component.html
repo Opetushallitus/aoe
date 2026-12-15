@@ -70,51 +70,54 @@
       </li>
     </ul>
 
-    @if ((educationalMaterialEditForm$ | async); as editForm) {
+    @if (form) {
       @switch (tabId) {
         @case (1) {
           <app-tabs-edit-files
+            [form]="form.controls.files"
             [tabId]="1"
           (abortEdit)="openConfirmModal(confirmAbort)"
           (uploadActive)="uploadActive = $event"></app-tabs-edit-files>
         }
         @case (2) {
           <app-tabs-edit-basic-details
-            [material]="editForm"
+            [form]="form.controls.basic"
             [materialId]="educationalMaterialID"
             [tabId]="2"
           (abortEdit)="openConfirmModal(confirmAbort)"></app-tabs-edit-basic-details>
         }
         @case (3) {
           <app-tabs-edit-educational-details
-            [material]="editForm"
+            [form]="form.controls.educational"
             [materialId]="educationalMaterialID"
             [tabId]="3"
           (abortEdit)="openConfirmModal(confirmAbort)"></app-tabs-edit-educational-details>
         }
         @case (4) {
           <app-tabs-edit-extended-details
-            [material]="editForm"
+            [form]="form.controls.extended"
             [materialId]="educationalMaterialID"
             [tabId]="4"
           (abortEdit)="openConfirmModal(confirmAbort)"></app-tabs-edit-extended-details>
         }
         @case (5) {
           <app-tabs-edit-license
-            [material]="editForm"
+            [form]="form.controls.license"
             [materialId]="educationalMaterialID"
             [tabId]="5"
           (abortEdit)="openConfirmModal(confirmAbort)"></app-tabs-edit-license>
         }
         @case (6) {
           <app-tabs-edit-based-on-details
-            [material]="editForm"
+            [form]="form.controls.basedOn"
             [materialId]="educationalMaterialID"
             [tabId]="6"
           (abortEdit)="openConfirmModal(confirmAbort)"></app-tabs-edit-based-on-details>
         }
         @case (7) {
           <app-tabs-edit-preview
+            [material]="material"
+            [materialForm]="form"
             [tabId]="7"
             [materialId]="educationalMaterialID"
           (abortEdit)="openConfirmModal(confirmAbort)"></app-tabs-edit-preview>

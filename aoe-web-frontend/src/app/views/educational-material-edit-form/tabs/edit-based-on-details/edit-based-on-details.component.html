@@ -1,8 +1,8 @@
-@if (material) {
+@if (form) {
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
     <h2>{{ "forms.educationalResource.basedOnDetails.externals.title" | translate }}</h2>
     <p>{{ "forms.educationalResource.basedOnDetails.addNew.tooltip" | translate }}</p>
-    @for (external of externalsArray.controls; track external; let i = $index) {
+    @for (external of form.controls.externals.controls; track external; let i = $index) {
       <div formArrayName="externals" class="aoe-based-on-details">
         <div class="based-on-grid" [formGroupName]="i">
           <div class="form-group">
@@ -22,8 +22,7 @@
               {{ "forms.helpTexts.multipleItems" | translate }}
             </small>
             @if (
-              external.get('author').invalid &&
-              (external.get('author').dirty || external.get('author').touched || submitted)
+              showErrors(external.get('author'))
               ) {
               @if (external.get('author').errors.required) {
                 <div>
@@ -48,25 +47,9 @@
               formControlName="url"
           [ngClass]="{
             'is-invalid':
-              external.get('url').invalid && (external.get('url').dirty || external.get('url').touched || submitted)
+              showErrors(external.get('url'))
           }" />
-            @if (external.get('url').invalid && (external.get('url').dirty || external.get('url').touched || submitted)) {
-              <div
-                class="invalid-feedback">
-                @if (external.get('url').errors.required) {
-                  <div>{{ "forms.common.required" | translate }}</div>
-                }
-                @if (external.get('url').errors.pattern) {
-                  <div>{{ "forms.common.pattern.url" | translate }}</div>
-                }
-                @if (external.get('url').errors.maxlength) {
-                  <div>
-                    {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                    external.get("url").errors.maxlength.requiredLength } }}
-                  </div>
-                }
-              </div>
-            }
+            <app-field-errors [control]="external.get('url')" [submitted]="submitted" pattern="url" />
           </div>
           <div class="form-group">
             <label for="{{ 'name-' + i }}">
@@ -79,29 +62,9 @@
               formControlName="name"
           [ngClass]="{
             'is-invalid':
-              external.get('name').invalid && (external.get('name').dirty || external.get('name').touched || submitted)
+              showErrors(external.get('name'))
           }" />
-            @if (
-              external.get('name').invalid && (external.get('name').dirty || external.get('name').touched || submitted)
-              ) {
-              <div
-                class="invalid-feedback">
-                @if (external.get('name').errors.required) {
-                  <div>{{ "forms.common.required" | translate }}</div>
-                }
-                @if (external.get('name').errors.invalidCharacters) {
-                  <div>
-                    {{ "forms.errors.textInput.characters" | translate }}
-                  </div>
-                }
-                @if (external.get('name').errors.maxlength) {
-                  <div>
-                    {{ "forms.errors.common.maxLength" | translate: { maxLength:
-                    external.get("name").errors.maxlength.requiredLength } }}
-                  </div>
-                }
-              </div>
-            }
+            <app-field-errors [control]="external.get('name')" [submitted]="submitted" />
           </div>
           <button type="button" class="btn btn-danger btn-delete-col" (click)="removeExternal(i)">
             {{ "forms.common.delete" | translate }}
