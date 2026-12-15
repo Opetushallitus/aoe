@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { Header } from './Header'
 import { MateriaaliFormi } from './MateriaaliFormi'
 
@@ -47,7 +47,7 @@ export const UusiOppimateriaali = (page: Page) => {
     const { form } = MateriaaliFormi(page)
     await form.oppimateriaalinNimi(materiaaliNimi)
     const tiedostot = opts.tiedostot ?? [{}]
-    for (let rivi = 2; rivi < tiedostot.length; rivi++) {
+    for (let rivi = 1; rivi < tiedostot.length; rivi++) {
       await form.lisaaTiedostoRivi()
     }
     for (let nth = 0; nth < tiedostot.length; nth++) {
@@ -69,6 +69,7 @@ export const UusiOppimateriaali = (page: Page) => {
       }
     }
     const perustiedot = await form.seuraava()
+    await expect(page.getByRole('heading', { name: 'Luo uusi materiaali', level: 1 })).toBeVisible()
     if (opts.perustiedot?.kansikuva) {
       await perustiedot.lataaKansikuva()
     }

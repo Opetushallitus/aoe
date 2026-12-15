@@ -37,6 +37,19 @@ import { EditBasedOnDetailsComponent as EditBasedOnDetailsComponent_1 } from './
 import { EditPreviewComponent as EditPreviewComponent_1 } from './tabs/edit-preview/edit-preview.component'
 import { AsyncPipe, NgClass } from '@angular/common'
 
+const emptyMaterialForm = (): EducationalMaterialForm => ({
+  name: {},
+  fileDetails: [],
+  keywords: [],
+  authors: [],
+  learningResourceTypes: [],
+  educationalLevels: [],
+  furtherVocationalQualifications: [],
+  specialistVocationalQualifications: [],
+  license: '',
+  versions: []
+})
+
 @Component({
   selector: 'app-educational-material-edit-form',
   templateUrl: './educational-material-edit-form.component.html',
@@ -61,6 +74,8 @@ import { AsyncPipe, NgClass } from '@angular/common'
 export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
   educationalMaterialEditForm: EducationalMaterialForm
   educationalMaterialID: number
+  creating: boolean
+  createdInSession: boolean
   tabId: number
   confirmModalRef: BsModalRef
   noPermissionTitle: string
@@ -86,6 +101,7 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
   @ViewChild(EditLicenseComponent) licenseTab: EditLicenseComponent
   @ViewChild(EditBasedOnDetailsComponent) referencesTab: EditBasedOnDetailsComponent
   @ViewChild(EditPreviewComponent) previewTab: EditPreviewComponent
+  @ViewChild(EditFilesComponent_1) filesTab: EditFilesComponent_1
 
   constructor(
     private koodistoService: KoodistoService,
@@ -100,7 +116,49 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.koodistoService.updateLicenses().subscribe()
-    this.educationalMaterialID = +this.route.snapshot.paramMap.get('materialId')
+    this.educationalMaterialID = Number(this.route.snapshot.paramMap.get('materialId'))
+    this.creating = !this.educationalMaterialID
+    this.createdInSession =
+      this.creating || this.materialService.createdDraftId === this.educationalMaterialID
+    this.materialService.createdDraftId = undefined
+    if (this.creating) {
+      this.educationalMaterialEditForm = emptyMaterialForm()
+      this.materialService.setEducationalMaterialEditForm(this.educationalMaterialEditForm)
+    } else {
+      this.loadMaterial()
+    }
+    this.subscriptionTranslatePermission = this.translate
+      .get('forms.editEducationalResource.toasts.noPermission')
+      .subscribe((translation: Toast): void => {
+        this.noPermissionTitle = translation.title
+        this.noPermissionMessage = translation.message
+      })
+    this.subscriptionTranslateAbort = this.translate
+      .get('forms.editEducationalResource.abort.text')
+      .subscribe((translation: string): void => {
+        this.abortMessage = translation
+      })
+    this.subscriptionRoute = this.route.paramMap.subscribe((params: Params): void => {
+      const tabId = +params.get('tabId')
+      // The material exists only after the files tab is saved, so a tab click saves it like Seuraava.
+      if (this.creating && tabId > 1 && this.filesTab) {
+        void this.router.navigate(this.tabLink(1), { replaceUrl: true })
+        this.filesTab.onSubmit(tabId)
+        return
+      }
+      this.tabId = tabId
+      if (!this.tabId || (this.creating && this.tabId !== 1)) {
+        void this.router.navigate(this.tabLink(1))
+      }
+    })
+    this.subscriptionLanguageChange = this.translate.onLangChange.subscribe(
+      (event: LangChangeEvent): void => {
+        this.koodistoService.updateLicenses(event.lang).subscribe()
+      }
+    )
+  }
+
+  private loadMaterial(): void {
     this.materialService.setEducationalMaterialID(this.educationalMaterialID)
     this.subscriptionUpdateUploadedFiles = this.materialService
       .updateUploadedFiles(this.educationalMaterialID)
@@ -124,39 +182,23 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
           void this.router.navigate(['/etusivu'])
         }
       )
-    this.subscriptionTranslatePermission = this.translate
-      .get('forms.editEducationalResource.toasts.noPermission')
-      .subscribe((translation: Toast): void => {
-        this.noPermissionTitle = translation.title
-        this.noPermissionMessage = translation.message
-      })
-    this.subscriptionTranslateAbort = this.translate
-      .get('forms.editEducationalResource.abort.text')
-      .subscribe((translation: string): void => {
-        this.abortMessage = translation
-      })
-    this.subscriptionRoute = this.route.paramMap.subscribe((params: Params): void => {
-      this.tabId = +params.get('tabId')
-      if (!this.tabId) {
-        void this.router.navigate(['/muokkaa-oppimateriaalia', this.educationalMaterialID, 1])
-      }
-    })
-    this.subscriptionLanguageChange = this.translate.onLangChange.subscribe(
-      (event: LangChangeEvent): void => {
-        this.koodistoService.updateLicenses(event.lang).subscribe()
-      }
-    )
+  }
+
+  tabLink(tab: number): (string | number)[] {
+    return this.creating
+      ? ['/lisaa-oppimateriaali', tab]
+      : ['/muokkaa-oppimateriaalia', this.educationalMaterialID, tab]
   }
 
   ngOnDestroy(): void {
     this.materialService.clearEducationalMaterialEditForm()
     this.materialService.clearEducationalMaterialID()
     this.materialService.clearUploadedFiles()
-    this.subscriptionEducationalMaterialEditForm.unsubscribe()
+    this.subscriptionEducationalMaterialEditForm?.unsubscribe()
     this.subscriptionRoute.unsubscribe()
     this.subscriptionTranslateAbort.unsubscribe()
     this.subscriptionTranslatePermission.unsubscribe()
-    this.subscriptionUpdateUploadedFiles.unsubscribe()
+    this.subscriptionUpdateUploadedFiles?.unsubscribe()
     this.subscriptionLanguageChange.unsubscribe()
   }
 
@@ -178,7 +220,7 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
     this.materialService.clearEducationalMaterialEditForm()
     const leave = (): void => void this.router.navigate(['/omat-oppimateriaalit'])
     this.featureService.newMaterialForm$.subscribe((enabled) => {
-      const deletes = enabled ? this.uploadsToDiscard(edited) : []
+      const deletes = this.discards(enabled, edited)
       if (!deletes.length) {
         return leave()
       }
@@ -186,6 +228,14 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
         .pipe(finalize(leave))
         .subscribe()
     })
+  }
+
+  private discards(enabled: boolean, edited: EducationalMaterialForm): Observable<unknown>[] {
+    const draftId = this.materialService.getEducationalMaterialID()
+    if (this.createdInSession) {
+      return draftId ? [this.materialService.deleteEducationalMaterial(draftId)] : []
+    }
+    return enabled ? this.uploadsToDiscard(edited) : []
   }
 
   private uploadsToDiscard(edited: EducationalMaterialForm): Observable<unknown>[] {

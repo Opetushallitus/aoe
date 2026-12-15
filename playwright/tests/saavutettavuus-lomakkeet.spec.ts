@@ -165,7 +165,7 @@ test.describe('a11y forms @ desktop', () => {
     // Type an invalid character in the name field to trigger the invalidCharacters
     // validation error. The name field allows only specific Unicode letters/symbols;
     // '<' is outside that set and reliably fires `.invalid-feedback`.
-    const nameInput = page.getByRole('textbox', { name: 'Oppimateriaalin nimi *', exact: true })
+    const nameInput = page.getByRole('textbox', { name: 'Oppimateriaalin nimi*', exact: true })
     await nameInput.fill('<')
     // The invalid-feedback renders as soon as the field is dirty+invalid.
     await controls.firstInvalidFeedback.waitFor()
@@ -180,7 +180,7 @@ test.describe('a11y forms @ desktop', () => {
     await omat.luoUusiMateriaali()
 
     const { controls } = MateriaaliFormi(page)
-    const nameField = page.getByRole('textbox', { name: 'Oppimateriaalin nimi *', exact: true })
+    const nameField = page.getByRole('textbox', { name: 'Oppimateriaalin nimi*', exact: true })
     await nameField.fill('<') // invalid character triggers validation
     await controls.firstInvalidFeedback.waitFor()
 

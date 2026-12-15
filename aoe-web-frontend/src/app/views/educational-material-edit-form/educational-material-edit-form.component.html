@@ -1,10 +1,10 @@
 <div class="py-4 px-0">
   <div class="container">
-    <h1>{{ "forms.editEducationalResource.title" | translate }}</h1>
+    <h1>{{ (createdInSession ? "titles.addMaterial.main" : "forms.editEducationalResource.title") | translate }}</h1>
 
     <ul class="list-inline material-form-tabs" [ngClass]="uploadActive ? 'navigation-disabled' : ''">
       <li class="list-inline-item">
-        <a [routerLink]="['/muokkaa-oppimateriaalia', educationalMaterialID, 1]" routerLinkActive="active">
+        <a [routerLink]="tabLink(1)" routerLinkActive="active">
           {{ "forms.educationalResource.nav.files" | translate }}
         </a>
       </li>
@@ -14,7 +14,7 @@
       </li>
 
       <li class="list-inline-item">
-        <a [routerLink]="['/muokkaa-oppimateriaalia', educationalMaterialID, 2]" routerLinkActive="active">
+        <a [routerLink]="tabLink(2)" routerLinkActive="active">
           {{ "forms.educationalResource.nav.basicDetails" | translate }}
         </a>
       </li>
@@ -24,7 +24,7 @@
       </li>
 
       <li class="list-inline-item">
-        <a [routerLink]="['/muokkaa-oppimateriaalia', educationalMaterialID, 3]" routerLinkActive="active">
+        <a [routerLink]="tabLink(3)" routerLinkActive="active">
           {{ "forms.educationalResource.nav.educationalDetails" | translate }}
         </a>
       </li>
@@ -34,7 +34,7 @@
       </li>
 
       <li class="list-inline-item">
-        <a [routerLink]="['/muokkaa-oppimateriaalia', educationalMaterialID, 4]" routerLinkActive="active">
+        <a [routerLink]="tabLink(4)" routerLinkActive="active">
           {{ "forms.educationalResource.nav.extendedDetails" | translate }}
         </a>
       </li>
@@ -44,7 +44,7 @@
       </li>
 
       <li class="list-inline-item">
-        <a [routerLink]="['/muokkaa-oppimateriaalia', educationalMaterialID, 5]" routerLinkActive="active">
+        <a [routerLink]="tabLink(5)" routerLinkActive="active">
           {{ "forms.educationalResource.nav.licenseDetails" | translate }}
         </a>
       </li>
@@ -54,7 +54,7 @@
       </li>
 
       <li class="list-inline-item">
-        <a [routerLink]="['/muokkaa-oppimateriaalia', educationalMaterialID, 6]" routerLinkActive="active">
+        <a [routerLink]="tabLink(6)" routerLinkActive="active">
           {{ "forms.educationalResource.nav.basedOnDetails" | translate }}
         </a>
       </li>
@@ -64,7 +64,7 @@
       </li>
 
       <li class="list-inline-item">
-        <a [routerLink]="['/muokkaa-oppimateriaalia', educationalMaterialID, 7]" routerLinkActive="active">
+        <a [routerLink]="tabLink(7)" routerLinkActive="active">
           {{ "forms.educationalResource.nav.preview" | translate }}
         </a>
       </li>
@@ -119,7 +119,6 @@
             [materialId]="educationalMaterialID"
           (abortEdit)="openConfirmModal(confirmAbort)"></app-tabs-edit-preview>
         }
-        <!--        [material]="editForm"-->
       }
     }
   </div>

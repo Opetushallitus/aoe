@@ -62,7 +62,7 @@ test.describe('a11y keyboard @ desktop', () => {
 
     // Step 1 (tiedostot): name by keyboard; file via setInputFiles.
     const nameField = page.getByRole('textbox', {
-      name: 'Oppimateriaalin nimi *',
+      name: 'Oppimateriaalin nimi*',
       exact: true
     })
     await tabUntilFocused(page, nameField)
@@ -75,7 +75,7 @@ test.describe('a11y keyboard @ desktop', () => {
 
     // Step 2 (perustiedot): person, keyword, type — operate by keyboard.
     await page.getByRole('button', { name: 'Lisää henkilö' }).press('Enter')
-    await page.getByRole('textbox', { name: 'Tekijän nimi *' }).fill('Tester, Testi')
+    await page.getByRole('textbox', { name: 'Tekijän nimi*' }).fill('Tester, Testi')
     // KNOWN_GAPS['wizard-keyword-select']: keywords ng-select with [addTag] does not update
     // the Angular form control via keyboard; use mouse fallback (fill + click option).
     await controls.keywordsSelect.click() // KNOWN_GAPS['wizard-keyword-select']
@@ -121,7 +121,7 @@ test.describe('a11y keyboard @ desktop', () => {
     const omat = await etusivu.header.clickOmatMateriaalit()
     await omat.startToEditMateriaaliNumero(a11yMaterial.materiaaliNumero)
 
-    const { controls } = MateriaaliFormi(page, true) // editing form variant
+    const { controls } = MateriaaliFormi(page)
     // Pre-filled form — advance all 6 transitions by keyboard to reach the preview/save step.
     for (let i = 0; i < 6; i++) {
       await advanceStepByKeyboard(page)

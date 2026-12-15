@@ -2,10 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import * as path from 'node:path'
 import { Materiaali } from './Materiaali'
 
-export const MateriaaliFormi = (
-  page: Page,
-  isEditingAsForSomeReasonTheLabelIsDifferentIfEditing = false
-) => {
+export const MateriaaliFormi = (page: Page) => {
   const locators = {
     tallenna: page.getByRole('button', { name: 'Tallenna' }),
     seuraava: page.getByRole('button', { name: 'Seuraava' }),
@@ -49,17 +46,18 @@ export const MateriaaliFormi = (
     await page.keyboard.press('Escape')
   }
 
+  const kieliversiot = async (nappi: number, kentta: string, en: string, sv: string) => {
+    await page.getByRole('button', { name: 'Kieliversiot', exact: true }).nth(nappi).click()
+    await page.getByRole('textbox', { name: `${kentta} (englanniksi)` }).fill(en)
+    await page.getByRole('textbox', { name: `${kentta} (ruotsiksi)` }).fill(sv)
+    await locators.tallennaMuutokset.click()
+  }
+
   const tiedostot = {
     oppimateriaalinNimi: async (materiaaliNimi: string) => {
-      if (isEditingAsForSomeReasonTheLabelIsDifferentIfEditing) {
-        await page
-          .getByRole('textbox', { name: 'Oppimateriaalin nimi*', exact: true })
-          .fill(materiaaliNimi)
-      } else {
-        await page
-          .getByRole('textbox', { name: 'Oppimateriaalin nimi *', exact: true })
-          .fill(materiaaliNimi)
-      }
+      await page
+        .getByRole('textbox', { name: 'Oppimateriaalin nimi*', exact: true })
+        .fill(materiaaliNimi)
     },
     lisaaTiedosto: async (fileName = 'blank.pdf', nth = 0) => {
       const fileLocator = `#file${nth}`
@@ -73,18 +71,12 @@ export const MateriaaliFormi = (
       await page.locator(`ng-select#language${nth}`).click()
       await page.getByRole('option', { name: kieli, exact: true }).click()
     },
-    lisaaTiedostonKieliversiot: async (en: string, sv: string, nth = 0) => {
-      // "Kieliversiot" buttons on the files step: material name (0), then one per file
-      // (file nth → button nth + 1).
-      await page
-        .getByRole('button', { name: 'Kieliversiot', exact: true })
-        .nth(nth + 1)
-        .click()
-      await page.getByRole('textbox', { name: 'Tiedoston esitysnimi (englanniksi)' }).fill(en)
-      await page.getByRole('textbox', { name: 'Tiedoston esitysnimi (ruotsiksi)' }).fill(sv)
-      await locators.tallennaMuutokset.click()
-    },
-    // The files step renders two rows up front; further rows come from this button.
+    // "Kieliversiot" buttons on the files step: material name (0), then one per file
+    // (file nth → button nth + 1). An empty string clears the language.
+    lisaaNimenKieliversiot: (en: string, sv: string) =>
+      kieliversiot(0, 'Oppimateriaalin nimi', en, sv),
+    lisaaTiedostonKieliversiot: (en: string, sv: string, nth = 0) =>
+      kieliversiot(nth + 1, 'Tiedoston esitysnimi', en, sv),
     lisaaTiedostoRivi: async () => {
       await page.getByRole('button', { name: 'Lisää tiedosto' }).click()
     },
@@ -94,10 +86,10 @@ export const MateriaaliFormi = (
     lisaaUusiTiedostoRivi: async (fileName = 'blank.pdf', kieli = 'suomi') => {
       await page.getByRole('button', { name: 'Lisää tiedosto' }).click()
       await page
-        .locator('input[type="file"][id^="newMaterialFile"]')
+        .locator('input[type="file"][id^="file"]')
         .last()
         .setInputFiles(path.join(__dirname, `../../test-files/${fileName}`))
-      await page.locator('ng-select[id^="newMaterialLanguage"]').last().click()
+      await page.locator('ng-select[id^="language"]').last().click()
       await page.getByRole('option', { name: kieli, exact: true }).click()
       await page.keyboard.press('Escape')
     },
@@ -144,7 +136,7 @@ export const MateriaaliFormi = (
     },
     lisaaHenkilo: async (name = 'Tester, Testi') => {
       await page.getByRole('button', { name: 'Lisää henkilö' }).click()
-      await page.getByRole('textbox', { name: 'Tekijän nimi *' }).fill(name)
+      await page.getByRole('textbox', { name: 'Tekijän nimi*' }).fill(name)
     },
     lisaaOrganisaatio: async (organisaatio: string) => {
       await page.getByRole('button', { name: 'Lisää organisaatio' }).click()

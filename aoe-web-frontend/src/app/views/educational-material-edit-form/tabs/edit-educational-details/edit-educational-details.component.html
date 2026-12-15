@@ -570,6 +570,41 @@
               formControlName="upperSecondarySchoolContentsNew"></ng-select>
             </div>
           }
+          <div class="form-group">
+            <label for="newUpperSecondarySchoolFramework">
+              {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.inputs.framework.label" |
+              translate }}
+            </label>
+            <app-tooltip-button key="forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.inputs.framework.tooltip" variant="help"></app-tooltip-button>
+            <input
+              type="text"
+              class="form-control"
+              id="newUpperSecondarySchoolFramework"
+              formControlName="newUpperSecondarySchoolFramework"
+              [ngClass]="{
+                'is-invalid':
+                  newUpperSecondarySchoolFrameworkCtrl.invalid &&
+                  (newUpperSecondarySchoolFrameworkCtrl.dirty || newUpperSecondarySchoolFrameworkCtrl.touched || submitted)
+              }" />
+            @if (
+              newUpperSecondarySchoolFrameworkCtrl.invalid &&
+              (newUpperSecondarySchoolFrameworkCtrl.dirty || newUpperSecondarySchoolFrameworkCtrl.touched || submitted)
+              ) {
+              <div class="invalid-feedback">
+                @if (newUpperSecondarySchoolFrameworkCtrl.errors.invalidCharacters) {
+                  <div>
+                    {{ "forms.errors.textInput.characters" | translate }}
+                  </div>
+                }
+                @if (newUpperSecondarySchoolFrameworkCtrl.errors.maxlength) {
+                  <div>
+                    {{ "forms.errors.common.maxLength" | translate: { maxLength:
+                    newUpperSecondarySchoolFrameworkCtrl.errors.maxlength.requiredLength } }}
+                  </div>
+                }
+              </div>
+            }
+          </div>
         }
       }
       <!--/upper secondary school (new)-->

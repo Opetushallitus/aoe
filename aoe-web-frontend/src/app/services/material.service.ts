@@ -21,6 +21,7 @@ import {
 } from 'rxjs/operators'
 import { BehaviorSubject, EMPTY, from, Observable, of, Subject, throwError } from 'rxjs'
 import { TranslateService } from '@ngx-translate/core'
+import { z } from 'zod'
 
 import { urls } from '@constants/urls'
 import { deduplicate, getUniqueFrameworks } from '@shared/shared.module'
@@ -38,6 +39,8 @@ import { AttachmentPostResponse } from '@models/attachment-post-response'
 import { Material } from '@models/material'
 import { UploadImageBody } from '@models/material/upload-image-body'
 import { koodistoSources } from '@constants/koodisto-sources'
+
+const createdMaterialSchema = z.object({ id: z.number().int().positive() })
 
 @Injectable({
   providedIn: 'root'
@@ -57,6 +60,7 @@ export class MaterialService {
 
   public lang: string = this.translate.getCurrentLang()
   public pendingFiles?: FormArray
+  public createdDraftId?: number
   public material$$: Subject<EducationalMaterial> = new Subject<EducationalMaterial>()
   public uploadedFiles$: Observable<UploadedFile[] | null> = this.uploadedFiles$$.asObservable()
   public uploadResponses$: Observable<UploadMessage[]> = this.uploadResponses$$.asObservable()
@@ -197,8 +201,8 @@ export class MaterialService {
 
   createEmptyEducationalMaterial(name: EducationalMaterialPut['name']): Observable<number> {
     return this.http
-      .post<{ id: number }>(`${urls.backendUrlV2}/material`, { name })
-      .pipe(map((response): number => response.id))
+      .post<unknown>(`${urls.backendUrlV2}/material`, { name })
+      .pipe(map((response): number => createdMaterialSchema.parse(response).id))
   }
 
   /**

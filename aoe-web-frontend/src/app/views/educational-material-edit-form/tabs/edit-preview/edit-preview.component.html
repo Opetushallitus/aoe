@@ -101,6 +101,15 @@
       </dd>
     </dl>
   }
+  @if (check?.invalid.pendingFiles) {
+    <dl class="row g-0">
+      <dt class="col-sm-3">{{ "forms.educationalResource.preview.required.material" | translate }}</dt>
+      <dd class="col-sm-9">
+        <span class="bg-danger p-1 me-2">{{ "forms.common.required" | translate }}</span>
+        <a [routerLink]="['/muokkaa-oppimateriaalia', materialId, 1]">{{ "forms.educationalResource.files.file.notUploaded" | translate }}</a>
+      </dd>
+    </dl>
+  }
   <hr />
   <h3>{{ "forms.educationalResource.nav.basicDetails" | translate }}</h3>
   <dl class="row g-0">

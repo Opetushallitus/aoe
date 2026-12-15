@@ -28,6 +28,8 @@ import type { ITask } from 'pg-promise'
 import pg from 'pg-promise/typescript/pg-subset'
 
 const createEducationalMaterialBodySchema = z.object({ name: localizedText })
+// node-pg returns a bigint column as a string.
+const createdIdSchema = z.object({ id: z.coerce.number().int().positive() })
 
 export const createEducationalMaterial = async (
   req: Request,
@@ -41,9 +43,10 @@ export const createEducationalMaterial = async (
   }
   try {
     const id = await db.tx(async (t) => {
-      const { id } = await t.one<{ id: string }>(
-        'INSERT INTO educationalmaterial (usersusername) VALUES ($1) RETURNING id',
-        [req.session.passport.user.uid]
+      const { id } = createdIdSchema.parse(
+        await t.one('INSERT INTO educationalmaterial (usersusername) VALUES ($1) RETURNING id', [
+          req.session.passport.user.uid
+        ])
       )
       await insertEducationalMaterialName(t, id, body.data.name)
       return id

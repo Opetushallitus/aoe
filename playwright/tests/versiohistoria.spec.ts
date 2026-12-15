@@ -20,6 +20,12 @@ test('käyttäjä voi vaihtaa materiaalin kolmen version välillä', async ({ pa
   await materiaali.expectTiedosto('blank.pdf')
   await materiaali.expectTiedosto('aoe_test_file.pdf')
 
+  // A metadata-only edit must not create a version; the counts below would be off by one.
+  const kuvausMuokkaus = await avaaMuokkaus(materiaali, materiaaliNumero)
+  await (await kuvausMuokkaus.form.seuraava()).taytaKuvaus('Vain kuvaus muuttui')
+  await (await kuvausMuokkaus.form.siirryEsikatseluun()).tallenna(materiaaliNimi)
+  await materiaali.expectVersiohistoriaPiilotettu()
+
   await poistaTiedostoJaTallenna(
     page,
     materiaali,
@@ -101,12 +107,12 @@ const lisaaTiedostoJaTallenna = async (
   const muokkaa = await avaaMuokkaus(materiaali, materiaaliNumero)
   await page.getByRole('button', { name: 'Lisää tiedosto' }).click()
   await page
-    .locator('[id^="newMaterialFile"]')
+    .locator('input[type="file"][id^="file"]')
     .last()
     .setInputFiles(path.join(__dirname, `../test-files/${tiedostoNimi}`))
-  await page.locator('ng-select[id^="newMaterialLanguage"]').last().click()
+  await page.locator('ng-select[id^="language"]').last().click()
   await page.getByRole('option', { name: 'suomi' }).click()
-  await page.locator('[id^="newMaterialDisplayName"]').last().fill(displayName)
+  await page.locator('[id^="displayName"]').last().fill(displayName)
   const esikatselu = await muokkaa.form.siirryEsikatseluun()
   await esikatselu.tallenna(materiaaliNimi)
 }

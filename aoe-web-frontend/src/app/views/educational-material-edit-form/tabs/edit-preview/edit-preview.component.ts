@@ -83,7 +83,11 @@ export class EditPreviewComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((enabled) => {
         this.check = publishCheck(
-          { ...this.previewMaterial, files: this.previewMaterial.fileDetails },
+          {
+            ...this.previewMaterial,
+            files: this.previewMaterial.fileDetails,
+            pendingFiles: this.previewMaterial.fileDetails?.find((f) => f.newFile || f.newLink)
+          },
           { newForm: enabled, legacyUpperSecondary: !enabled }
         )
       })

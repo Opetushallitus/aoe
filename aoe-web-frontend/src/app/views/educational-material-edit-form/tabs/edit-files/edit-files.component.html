@@ -11,9 +11,13 @@
             class="form-control"
             id="name"
             [formControl]="nameCtrl"
+            [attr.aria-invalid]="nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted)"
+            [attr.aria-describedby]="
+              nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted) ? 'name-error' : undefined
+            "
             [ngClass]="{ 'is-invalid': nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted) }" />
           @if (nameCtrl.invalid && (nameCtrl.dirty || nameCtrl.touched || submitted)) {
-            <div class="invalid-feedback">
+            <div id="name-error" class="invalid-feedback">
               @if (nameCtrl.errors.invalidCharacters) {
                 <div>{{ "forms.errors.textInput.characters" | translate }}</div>
               }
@@ -589,13 +593,13 @@
             <div class="row g-2">
               @if (!material.get('newLink').value) {
                 <div class="form-group col-lg">
-                  <label for="{{ 'newMaterialFile' + i }}">
+                  <label for="{{ 'file' + i }}">
                     {{ "forms.educationalResource.files.file.inputs.file.label" | translate }}*
                   </label>
                   <input
                     type="file"
                     class="form-control"
-                    id="{{ 'newMaterialFile' + i }}"
+                    id="{{ 'file' + i }}"
                     [lang]="lang"
                     (change)="onFileChange($event, i)" />
                   @if (material.get('newFile').value?.name) {
@@ -618,13 +622,13 @@
               }
               @if (!material.get('newFile').value) {
                 <div class="form-group col-lg">
-                  <label for="{{ 'newMaterialLink' + i }}">
+                  <label for="{{ 'link' + i }}">
                     {{ "forms.educationalResource.files.file.inputs.link.label" | translate }}*
                   </label>
                   <input
                     type="url"
                     class="form-control"
-                    id="{{ 'newMaterialLink' + i }}"
+                    id="{{ 'link' + i }}"
                     formControlName="newLink"
                 [ngClass]="{
                   'is-invalid':
@@ -650,7 +654,7 @@
               }
               <!--/link-->
               <div class="form-group col-lg-2">
-                <label [for]="'newMaterialLanguage' + i">
+                <label [for]="'language' + i">
                   {{ "forms.educationalResource.files.file.inputs.language.label" | translate }}*
                 </label>
                 <app-tooltip-button key="forms.educationalResource.files.file.inputs.language.tooltip" variant="help"></app-tooltip-button>
@@ -658,8 +662,8 @@
                   [items]="languages"
                   bindLabel="value"
                   bindValue="key"
-                  [id]="'newMaterialLanguage' + i"
-                  [labelForId]="'newMaterialLanguage' + i"
+                  [id]="'language' + i"
+                  [labelForId]="'language' + i"
                 formControlName="language"></ng-select>
                 @if (
                   material.get('language').invalid &&
@@ -675,14 +679,14 @@
             </div>
             <div class="row g-2 align-items-end" formGroupName="displayName">
               <div class="form-group col">
-                <label for="{{ 'newMaterialDisplayName' + i }}">
+                <label for="{{ 'displayName' + i }}">
                   {{ "forms.educationalResource.files.file.inputs.displayName.label." + lang | translate }}*
                 </label>
                 <app-tooltip-button key="forms.educationalResource.files.file.inputs.displayName.tooltip" variant="help"></app-tooltip-button>
                 <input
                   type="text"
                   class="form-control"
-                  id="{{ 'newMaterialDisplayName' + i }}"
+                  id="{{ 'displayName' + i }}"
                   [formControl]="$any(material.get('displayName.' + lang))"
                 [ngClass]="{
                   'is-invalid':
@@ -720,7 +724,7 @@
                 <button
                   type="button"
                   class="btn btn-gray"
-                  (click)="openTranslationsModal(newMaterialDisplayName)"
+                  (click)="openTranslationsModal(displayName)"
                 [ngClass]="{
                   'is-invalid':
                     materialDetailsArray.at(i).get('displayName.' + otherLangs[0]).invalid ||
@@ -737,7 +741,7 @@
                   </div>
                 }
               </div>
-              <ng-template #newMaterialDisplayName>
+              <ng-template #displayName>
                 <div class="modal-header">
                   <h5 class="modal-title">
                     {{ "forms.educationalResource.files.file.inputs.displayName.modal.title" | translate }}
@@ -751,13 +755,13 @@
                 <div class="modal-body">
                   <h4>{{ "forms.educationalResource.files.file.inputs.displayName.modal.subtitle" | translate }}</h4>
                   <div class="form-group">
-                    <label for="{{ 'newMaterialDisplayName2' + i }}">
+                    <label for="{{ 'displayName2' + i }}">
                       {{ "forms.educationalResource.files.file.inputs.displayName.label." + otherLangs[0] | translate }}
                     </label>
                     <input
                       type="text"
                       class="form-control"
-                      id="{{ 'newMaterialDisplayName2' + i }}"
+                      id="{{ 'displayName2' + i }}"
                       [formControlName]="otherLangs[0]"
                     [ngClass]="{
                       'is-invalid':
@@ -788,13 +792,13 @@
                     }
                   </div>
                   <div class="form-group">
-                    <label for="{{ 'newMaterialDisplayName3' + i }}">
+                    <label for="{{ 'displayName3' + i }}">
                       {{ "forms.educationalResource.files.file.inputs.displayName.label." + otherLangs[1] | translate }}
                     </label>
                     <input
                       type="text"
                       class="form-control"
-                      id="{{ 'newMaterialDisplayName3' + i }}"
+                      id="{{ 'displayName3' + i }}"
                       [formControlName]="otherLangs[1]"
                     [ngClass]="{
                       'is-invalid':
@@ -977,6 +981,9 @@
         {{ "forms.educationalResource.files.file.addFile" | translate }}
       </button>
     </div>
+    @if (saveError) {
+      <div class="alert alert-danger text-center" role="alert">{{ saveError }}</div>
+    }
     @for (response of uploadResponses; track response) {
       @if (response) {
         @if (response.status === 'error') {

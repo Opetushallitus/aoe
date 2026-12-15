@@ -140,6 +140,9 @@ export class EditExtendedDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.form.dirty && this.form.valid) {
+      this.saveData()
+    }
     this.accessibilityFeatureSubscription.unsubscribe()
     this.accessibilityHazardSubscription.unsubscribe()
   }
@@ -170,34 +173,31 @@ export class EditExtendedDetailsComponent implements OnInit, OnDestroy {
     return this.form.get('expires') as FormControl
   }
 
-  /**
-   * Runs on submit. If form is valid and dirty, changed material is saved on sessionStorage.
-   * If form is valid, redirects user to the next tab.
-   */
   onSubmit(): void {
     this.submitted = true
     if (this.form.valid) {
-      if (this.form.dirty) {
-        const changedMaterial: EducationalMaterialForm =
-          this.materialService.getEducationalMaterialEditForm() || this.material
-        const typicalAgeRange = this.form.get('typicalAgeRange').value
-        if (typicalAgeRange.typicalAgeRangeMin === '') {
-          typicalAgeRange.typicalAgeRangeMin = null
-        }
-        if (typicalAgeRange.typicalAgeRangeMax === '') {
-          typicalAgeRange.typicalAgeRangeMax = null
-        }
-        changedMaterial.accessibilityFeatures = this.form.get('accessibilityFeatures').value
-        changedMaterial.accessibilityHazards = this.form.get('accessibilityHazards').value
-        changedMaterial.typicalAgeRange = typicalAgeRange
-        changedMaterial.timeRequired = this.form.get('timeRequired').value
-        changedMaterial.publisher = this.form.get('publisher').value
-        changedMaterial.expires = this.expiresCtrl.value
-        changedMaterial.prerequisites = this.form.get('prerequisites').value
-        this.materialService.setEducationalMaterialEditForm(changedMaterial)
-      }
       void this.router.navigate(['/muokkaa-oppimateriaalia', this.materialId, this.tabId + 1])
     }
+  }
+
+  saveData(): void {
+    const changedMaterial: EducationalMaterialForm =
+      this.materialService.getEducationalMaterialEditForm() || this.material
+    const typicalAgeRange = this.form.get('typicalAgeRange').value
+    if (typicalAgeRange.typicalAgeRangeMin === '') {
+      typicalAgeRange.typicalAgeRangeMin = null
+    }
+    if (typicalAgeRange.typicalAgeRangeMax === '') {
+      typicalAgeRange.typicalAgeRangeMax = null
+    }
+    changedMaterial.accessibilityFeatures = this.form.get('accessibilityFeatures').value
+    changedMaterial.accessibilityHazards = this.form.get('accessibilityHazards').value
+    changedMaterial.typicalAgeRange = typicalAgeRange
+    changedMaterial.timeRequired = this.form.get('timeRequired').value
+    changedMaterial.publisher = this.form.get('publisher').value
+    changedMaterial.expires = this.expiresCtrl.value
+    changedMaterial.prerequisites = this.form.get('prerequisites').value
+    this.materialService.setEducationalMaterialEditForm(changedMaterial)
   }
 
   /**

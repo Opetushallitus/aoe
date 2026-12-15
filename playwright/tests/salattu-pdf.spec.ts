@@ -9,7 +9,7 @@ test('salatun PDF-tiedoston lataaminen estetään', async ({ page }) => {
   await omatMateriaalit.locators.luoUusiMateriaali.click()
 
   await page
-    .getByRole('textbox', { name: 'Oppimateriaalin nimi *', exact: true })
+    .getByRole('textbox', { name: 'Oppimateriaalin nimi*', exact: true })
     .fill(`Encrypted PDF test ${Date.now()}`)
 
   const encryptedPdfPath = path.join(__dirname, '../test-files/password_protected.pdf')

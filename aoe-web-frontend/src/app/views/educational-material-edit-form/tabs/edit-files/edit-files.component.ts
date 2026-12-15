@@ -22,7 +22,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http'
 import { Router } from '@angular/router'
 import { Title } from '@angular/platform-browser'
-import { Subscription } from 'rxjs'
+import { EMPTY, from, Observable, Subscription } from 'rxjs'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal'
 import {
@@ -33,6 +33,7 @@ import {
 import { MaterialService } from '@services/material.service'
 import { KoodistoService } from '@services/koodisto.service'
 import { AuthService } from '@services/auth.service'
+import { FeatureService } from '@services/feature.service'
 import { EducationalMaterialForm } from '@models/educational-material-form'
 import { Language } from '@models/koodisto/language'
 import { UploadMessage } from '@models/upload-message'
@@ -43,13 +44,22 @@ import { AttachmentPostResponse } from '@models/attachment-post-response'
 import { mimeTypes } from '@constants/mimetypes'
 import { validatorParams } from '@constants/validator-params'
 import { MAX_UPLOAD_SIZE_BYTES, UPLOAD_TIMEOUT_STATUSES } from '@constants/upload'
-import { catchError } from 'rxjs/operators'
+import { catchError, mergeAll, tap } from 'rxjs/operators'
 import { FocusRemoverDirective } from '../../../../directives/focus-remover.directive'
 import { NgClass } from '@angular/common'
 import { NgSelectComponent } from '@ng-select/ng-select'
 import { AlertComponent } from 'ngx-bootstrap/alert'
 import { ProgressbarComponent } from 'ngx-bootstrap/progressbar'
 import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-button.component'
+
+const uploadErrorKey = (status: number | undefined): string => {
+  if (status === 415) {
+    return 'forms.common.uploadEncrypted'
+  }
+  return UPLOAD_TIMEOUT_STATUSES.includes(status)
+    ? 'forms.common.uploadTimeout'
+    : 'forms.common.uploadError'
+}
 
 @Component({
   selector: 'app-tabs-edit-files',
@@ -68,6 +78,7 @@ import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-butto
 })
 export class EditFilesComponent implements OnInit, OnDestroy {
   @Input() tabId: number
+  private nextTab: number
   @Output() abortEdit: EventEmitter<any> = new EventEmitter()
   @Output() uploadActive: EventEmitter<boolean> = new EventEmitter()
 
@@ -94,6 +105,9 @@ export class EditFilesComponent implements OnInit, OnDestroy {
   // step advanced with rows that had never been given their material id.
   uploadInProgress: boolean = false
   pendingUploads: number = 0
+  newMaterialForm = false
+  createdDraft = false
+  saveError = ''
   private destroyed = false
 
   constructor(
@@ -104,7 +118,8 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     private modalService: BsModalService,
     private router: Router,
     private titleService: Title,
-    private authService: AuthService
+    private authService: AuthService,
+    private featureService: FeatureService
   ) {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true))
   }
@@ -128,6 +143,12 @@ export class EditFilesComponent implements OnInit, OnDestroy {
       }),
       fileDetails: this.fb.array([])
     })
+    this.featureService.newMaterialForm$.subscribe((enabled: boolean): void => {
+      this.newMaterialForm = enabled
+      if (enabled) {
+        this.materialDetailsArray.addValidators(Validators.required)
+      }
+    })
     this.updateLanguages()
     this.translate.onLangChange.subscribe((event: LangChangeEvent): void => {
       this.lang = event.lang
@@ -148,6 +169,9 @@ export class EditFilesComponent implements OnInit, OnDestroy {
         this.isVersioned = educationalMaterialEditForm.isVersioned
         this.form.patchValue(educationalMaterialEditForm)
         this.patchFileDetails(educationalMaterialEditForm.fileDetails)
+        if (!this.educationalMaterialID && !this.materialDetailsArray.length) {
+          this.addMaterial()
+        }
         if (this.materialDetailsArray.value.some((m) => m.newFile || m.newLink)) {
           this.form.markAsDirty()
         }
@@ -295,7 +319,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
           textInputValidator()
         ])
       }),
-      language: this.fb.control(null),
+      language: this.fb.control(this.lang),
       priority: this.fb.control(null),
       subtitles: this.fb.array([])
     })
@@ -476,6 +500,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
         )
       }
     )
+    this.materialDetailsArray.updateValueAndValidity()
     this.materialDetailsArray.controls.forEach((material: AbstractControl, i: number): void => {
       const languageCtrl = material.get('language')
       const displayNameCtrl = material.get(`displayName.${this.lang}`)
@@ -524,68 +549,79 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     // Iterating the controls rather than their values keeps a handle on the row itself, so
     // the id from the response lands on the row that was uploaded even if the array is
     // re-patched while the request is in flight.
-    controls.forEach((control: AbstractControl, i: number): void => {
-      const material = control.value
-      if (material.newFile) {
-        const payload: FormData = new FormData()
-        payload.append('file', material.newFile, validateFilename(material.newFile.name))
-        payload.append(
-          'fileDetails',
-          JSON.stringify({
-            displayName: material.displayName,
-            language: material.language,
-            priority: material.priority
-          })
-        )
-        let completedResponse: UploadMessage
-        this.materialService.uploadFile(payload, this.educationalMaterialID).subscribe(
-          (response: UploadMessage) => {
-            this.uploadResponses[i] = response
-            if (response.status === 'completed') {
-              completedResponse = response
-            }
-          },
-          (error: HttpErrorResponse) => {
-            const timedOut = UPLOAD_TIMEOUT_STATUSES.includes(error?.status)
-            this.uploadResponses[i] = {
-              status: 'error',
-              message: this.translate.instant(
-                timedOut ? 'forms.common.uploadTimeout' : 'forms.common.uploadError'
-              )
-            }
-            console.error(error)
-            this.settleUpload()
-          },
-          () => {
-            this.settleUpload()
-            this.completeFileUpload(completedResponse, control, i)
+    from(
+      controls.flatMap((control: AbstractControl, i: number): Observable<unknown>[] => [
+        ...(control.value.newFile ? [this.fileUpload(control, i)] : []),
+        ...(control.value.newLink ? [this.linkPost(control)] : [])
+      ])
+    )
+      .pipe(mergeAll(this.newMaterialForm ? 1 : Infinity))
+      .subscribe()
+  }
+
+  private fileUpload(control: AbstractControl, i: number): Observable<unknown> {
+    const material = control.value
+    const payload: FormData = new FormData()
+    payload.append('file', material.newFile, validateFilename(material.newFile.name))
+    payload.append(
+      'fileDetails',
+      JSON.stringify({
+        displayName: material.displayName,
+        language: material.language,
+        priority: material.priority
+      })
+    )
+    let completedResponse: UploadMessage
+    return this.materialService.uploadFile(payload, this.educationalMaterialID).pipe(
+      tap({
+        next: (response: UploadMessage): void => {
+          this.uploadResponses[i] = response
+          if (response.status === 'completed') {
+            completedResponse = response
           }
-        )
-      }
-      if (material.newLink) {
-        const payload: LinkPost = {
-          link: material.newLink,
-          displayName: material.displayName,
-          language: material.language,
-          priority: material.priority
+        },
+        complete: (): void => {
+          this.settleUpload()
+          this.completeFileUpload(completedResponse, control, i)
         }
-        let postResponse: LinkPostResponse
-        this.materialService
-          .postLink(payload, this.educationalMaterialID)
-          .pipe(catchError(MaterialService.handleError))
-          .subscribe(
-            (response: LinkPostResponse) => (postResponse = response),
-            (error) => {
-              console.error(error)
-              this.settleUpload()
-            },
-            () => {
-              this.settleUpload()
-              this.completeLinkPost(postResponse, control)
-            }
-          )
-      }
-    })
+      }),
+      catchError((error: HttpErrorResponse): Observable<never> => {
+        this.uploadResponses[i] = {
+          status: 'error',
+          message: this.translate.instant(uploadErrorKey(error?.status))
+        }
+        console.error(error)
+        this.settleUpload()
+        return EMPTY
+      })
+    )
+  }
+
+  private linkPost(control: AbstractControl): Observable<unknown> {
+    const material = control.value
+    const payload: LinkPost = {
+      link: material.newLink,
+      displayName: material.displayName,
+      language: material.language,
+      priority: material.priority
+    }
+    let postResponse: LinkPostResponse
+    return this.materialService.postLink(payload, this.educationalMaterialID).pipe(
+      tap({
+        next: (response: LinkPostResponse): void => {
+          postResponse = response
+        },
+        complete: (): void => {
+          this.settleUpload()
+          this.completeLinkPost(postResponse, control)
+        }
+      }),
+      catchError((error): Observable<never> => {
+        console.error(error)
+        this.settleUpload()
+        return EMPTY
+      })
+    )
   }
 
   uploadSubtitles(): void {
@@ -788,10 +824,14 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     if (this.destroyed) {
       return
     }
+    if (this.createdDraft) {
+      this.materialService.createdDraftId = this.educationalMaterialID
+      this.form.markAsPristine()
+    }
     void this.router.navigate([
       '/muokkaa-oppimateriaalia',
       this.educationalMaterialID,
-      this.tabId + 1
+      this.nextTab
     ])
   }
 
@@ -799,11 +839,12 @@ export class EditFilesComponent implements OnInit, OnDestroy {
    * Runs on submit. If form is valid and dirty, changed material is saved on sessionStorage.
    * If form is valid, redirects user to the next tab.
    */
-  onSubmit(): void {
+  onSubmit(nextTab = this.tabId + 1): void {
     // Uploads are still running: the click would re-upload every pending file.
     if (this.uploadInProgress) {
       return
     }
+    this.nextTab = nextTab
     this.completedUploads = 0
     this.completedSubtitleUploads = 0
     this.submitted = true
@@ -811,7 +852,9 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     if (this.authService.hasUserData()) {
       this.validateFiles()
       this.validateSubtitles()
-      if (this.form.valid) {
+      if (this.form.valid && !this.educationalMaterialID) {
+        this.createDraft()
+      } else if (this.form.valid) {
         if (this.form.dirty) {
           this.calculateNewMaterialCount()
           this.calculateNewSubtitleCount()
@@ -833,6 +876,24 @@ export class EditFilesComponent implements OnInit, OnDestroy {
       this.form.markAsPristine()
       this.router.navigateByUrl('/etusivu').then()
     }
+  }
+
+  private createDraft(): void {
+    this.uploadInProgress = true
+    this.saveError = ''
+    this.materialService.createEmptyEducationalMaterial(this.names.value).subscribe({
+      next: (id: number): void => {
+        this.materialService.setEducationalMaterialID(id)
+        this.createdDraft = true
+        this.uploadInProgress = false
+        this.onSubmit(this.nextTab)
+      },
+      error: (err): void => {
+        console.error(err)
+        this.uploadInProgress = false
+        this.saveError = this.translate.instant('forms.common.saveError')
+      }
+    })
   }
 
   /**

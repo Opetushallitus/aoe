@@ -108,7 +108,7 @@ test('h5p: rikkinäisen paketin lataaminen estetään', async ({ page }) => {
   const omatMateriaalit = await Etusivu(page).header.clickOmatMateriaalit()
   await omatMateriaalit.locators.luoUusiMateriaali.click()
   await page
-    .getByRole('textbox', { name: 'Oppimateriaalin nimi *', exact: true })
+    .getByRole('textbox', { name: 'Oppimateriaalin nimi*', exact: true })
     .fill(`Broken H5P test ${Date.now()}`)
   await page.locator('#file0').setInputFiles({
     name: 'rikki.h5p',

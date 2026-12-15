@@ -3,7 +3,7 @@
     <h2>{{ "forms.educationalResource.basedOnDetails.externals.title" | translate }}</h2>
     <p>{{ "forms.educationalResource.basedOnDetails.addNew.tooltip" | translate }}</p>
     @for (external of externalsArray.controls; track external; let i = $index) {
-      <div formArrayName="externals">
+      <div formArrayName="externals" class="aoe-based-on-details">
         <div class="based-on-grid" [formGroupName]="i">
           <div class="form-group">
             <label [for]="'authorExt-' + i">

@@ -10,62 +10,52 @@ export interface EducationalMaterialForm {
     sv?: string
     en?: string
   }
-  fileDetails?: [
-    {
-      id: number
-      file?: string
-      link?: string
-      displayName: {
-        fi?: string
-        sv?: string
-        en?: string
-      }
-      language: string
-      priority: number
-      mimeType: string
-      subtitles?: Subtitle[]
+  fileDetails?: {
+    id: number
+    file?: string
+    newFile?: File
+    link?: string
+    newLink?: string
+    displayName: {
+      fi?: string
+      sv?: string
+      en?: string
     }
-  ]
+    language: string
+    priority: number
+    mimeType: string
+    subtitles?: Subtitle[]
+  }[]
   videoFiles?: number[]
   // basic details
   thumbnail?: string
-  keywords: [
-    {
-      key: string
-      value?: string
-    }
-  ]
+  keywords: {
+    key: string
+    value?: string
+  }[]
   authors: Author[]
-  learningResourceTypes: [
-    {
-      key: string
-      value?: string
-    }
-  ]
-  educationalRoles?: [
-    {
-      key: string
-      value?: string
-    }
-  ]
-  educationalUses?: [
-    {
-      key: string
-      value?: string
-    }
-  ]
+  learningResourceTypes: {
+    key: string
+    value?: string
+  }[]
+  educationalRoles?: {
+    key: string
+    value?: string
+  }[]
+  educationalUses?: {
+    key: string
+    value?: string
+  }[]
   description?: {
     fi?: string
     sv?: string
     en?: string
   }
   // educational details
-  educationalLevels: [
-    {
-      key: string
-      value?: string
-    }
-  ]
+  educationalLevels: {
+    key: string
+    value?: string
+  }[]
   earlyChildhoodEducationSubjects?: AlignmentObjectExtended[]
   suitsAllEarlyChildhoodSubjects?: boolean
   earlyChildhoodEducationObjectives?: AlignmentObjectExtended[]
@@ -108,29 +98,23 @@ export interface EducationalMaterialForm {
   scienceBranchObjectives?: AlignmentObjectExtended[]
   higherEducationFramework?: string
   // extended details
-  accessibilityFeatures?: [
-    {
-      key: string
-      value?: string
-    }
-  ]
-  accessibilityHazards?: [
-    {
-      key: string
-      value?: string
-    }
-  ]
+  accessibilityFeatures?: {
+    key: string
+    value?: string
+  }[]
+  accessibilityHazards?: {
+    key: string
+    value?: string
+  }[]
   typicalAgeRange?: {
     typicalAgeRangeMin?: number
     typicalAgeRangeMax?: number
   }
   timeRequired?: string
-  publisher?: [
-    {
-      key: string
-      value?: string
-    }
-  ]
+  publisher?: {
+    key: string
+    value?: string
+  }[]
   expires?: Date
   prerequisites?: AlignmentObjectExtended[]
   // license
@@ -138,9 +122,7 @@ export interface EducationalMaterialForm {
   // references
   externals?: ExternalReference[]
   isVersioned?: boolean
-  versions: [
-    {
-      publishedat: Date
-    }
-  ]
+  versions: {
+    publishedat: Date
+  }[]
 }

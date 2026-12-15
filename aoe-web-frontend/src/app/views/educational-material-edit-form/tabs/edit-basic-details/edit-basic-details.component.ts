@@ -191,7 +191,7 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.submitted === false && this.form.dirty && this.form.valid) {
+    if (this.form.dirty && this.form.valid) {
       this.saveData()
     }
 
@@ -368,17 +368,10 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
     )
   }
 
-  /**
-   * Runs on submit. If form is valid and dirty, changed material is saved on sessionStorage.
-   * If form is valid, redirects user to the next tab.
-   */
   onSubmit(): void {
     this.submitted = true
 
     if (this.form.valid) {
-      if (this.form.dirty) {
-        this.saveData()
-      }
       void this.router.navigate(['/muokkaa-oppimateriaalia', this.materialId, this.tabId + 1])
     }
   }

@@ -24,7 +24,7 @@ export const storedLanguages = (text: LocalizedText): ('fi' | 'sv' | 'en')[] =>
 
 export const insertEducationalMaterialName = async (
   t: Tx,
-  emid: string,
+  emid: number | string,
   localized: LocalizedText
 ): Promise<void> => {
   const name = withLanguages(localized)

@@ -3,6 +3,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import * as fs from 'node:fs'
 import { Etusivu } from './pages/Etusivu'
+import { MuokkaaMateriaalia } from './pages/MuokkaaMateriaalia'
 import type { TaytaOpts } from './pages/UusiOppimateriaali'
 import { OVER_LIMIT_BYTES, createSparsePdf, expectFileTooLargeError } from './helpers/bigFile'
 
@@ -25,16 +26,136 @@ const tarkastaMateriaalitLoytyy = async (page: Page, ...nimet: string[]) => {
   return omatMateriaalit
 }
 
+type Lomake = {
+  nimi: string
+  kuvaus: string
+  asiasana: string
+  kohderyhma: string
+  kayttotarkoitus: string
+  koulutusaste: string
+  ominaisuus: string
+  opiskeluaika: string
+  julkaisija: string
+  esitietovaatimus: string
+  ikaMin: string
+  ikaMax: string
+  lisenssi: string
+  hyodynnetty: { author: string; url: string; name: string }
+}
+
+const ngSelect = (page: Page, id: string) =>
+  page.locator(`ng-select#${id}, ng-select:has(input#${id})`).first()
+
+const kaikkiKentat = (): { lomake: Omit<Lomake, 'nimi'>; opts: TaytaOpts } => {
+  const lomake = {
+    kuvaus: 'Kuvaus joka säilyy',
+    asiasana: 'PDF',
+    kohderyhma: 'Huoltaja',
+    kayttotarkoitus: 'Interaktiivinen materiaali',
+    koulutusaste: 'korkeakoulutus',
+    ominaisuus: 'tekstitys',
+    opiskeluaika: '1h 30 min',
+    julkaisija: 'otava',
+    esitietovaatimus: 'matikka',
+    ikaMin: '18',
+    ikaMax: '20',
+    lisenssi: 'CC BY 4.0',
+    hyodynnetty: { author: 'Hyödyntäjä, Hanna', url: 'https://www.example.com/', name: 'esimerkki' }
+  }
+  const opts: TaytaOpts = {
+    perustiedot: {
+      kohderyhma: lomake.kohderyhma,
+      kayttotarkoitus: lomake.kayttotarkoitus,
+      kuvaus: lomake.kuvaus
+    },
+    koulutustiedot: { koulutusasteet: [lomake.koulutusaste] },
+    tarkemmatTiedot: {
+      ominaisuudet: [lomake.ominaisuus],
+      opiskeluaika: lomake.opiskeluaika,
+      julkaisija: lomake.julkaisija,
+      esitietovaatimus: lomake.esitietovaatimus,
+      ikaMin: lomake.ikaMin,
+      ikaMax: lomake.ikaMax
+    },
+    hyodynnetytMateriaalit: lomake.hyodynnetty
+  }
+  return { lomake, opts }
+}
+
+const avaaMuokkaus = async (page: Page, id: number) => {
+  const omat = await Etusivu(page).header.clickOmatMateriaalit()
+  return (await omat.startToEditMateriaaliNumero(id)).form
+}
+
+// From the material page, which the save lands on.
+const muokkaaMateriaalisivulta = async (page: Page) => {
+  await page.getByRole('link', { name: 'Muokkaa' }).click()
+  await expect(page.getByRole('heading', { name: 'Oppimateriaalin muokkaus' })).toBeVisible()
+  return MuokkaaMateriaalia(page).form
+}
+
+const klikkaaSeuraava = (page: Page) => page.getByRole('button', { name: 'Seuraava' }).click()
+
+// Walks the wizard with Next and checks every tab shows the given values, ending on preview.
+const tarkastaValilehdet = async (page: Page, odotettu: Lomake) => {
+  await expect(page.getByRole('textbox', { name: 'Oppimateriaalin nimi*' })).toHaveValue(
+    odotettu.nimi
+  )
+  await klikkaaSeuraava(page)
+  await page.waitForURL(/\/2$/)
+  await expect(page.getByRole('textbox', { name: 'Kuvaus' })).toHaveValue(odotettu.kuvaus)
+  await expect(ngSelect(page, 'keywords')).toContainText(odotettu.asiasana)
+  await expect(ngSelect(page, 'educationalRoles')).toContainText(odotettu.kohderyhma)
+  await expect(ngSelect(page, 'educationalUses')).toContainText(odotettu.kayttotarkoitus)
+  await klikkaaSeuraava(page)
+  await expect(ngSelect(page, 'educationalLevels')).toContainText(odotettu.koulutusaste)
+  await klikkaaSeuraava(page)
+  await expect(ngSelect(page, 'accessibilityFeatures')).toContainText(odotettu.ominaisuus)
+  await expect(page.getByRole('textbox', { name: 'Opiskeluaika' })).toHaveValue(
+    odotettu.opiskeluaika
+  )
+  await expect(ngSelect(page, 'publisher')).toContainText(odotettu.julkaisija)
+  await expect(ngSelect(page, 'prerequisites')).toContainText(odotettu.esitietovaatimus)
+  await expect(page.getByRole('textbox', { name: 'Kohderyhmän ikä (min)' })).toHaveValue(
+    odotettu.ikaMin
+  )
+  await expect(page.getByRole('textbox', { name: 'Kohderyhmän ikä (max)' })).toHaveValue(
+    odotettu.ikaMax
+  )
+  await klikkaaSeuraava(page)
+  await expect(page.getByRole('radio', { name: odotettu.lisenssi, exact: true })).toBeChecked()
+  await klikkaaSeuraava(page)
+  await expect(page.locator('ng-select#authorExt-0')).toContainText(odotettu.hyodynnetty.author)
+  await expect(page.locator('#url-0')).toHaveValue(odotettu.hyodynnetty.url)
+  await expect(page.locator('#name-0')).toHaveValue(odotettu.hyodynnetty.name)
+  await klikkaaSeuraava(page)
+  await page.waitForURL(/\/7$/)
+}
+
+const tallenna = async (page: Page, nimi: string) => {
+  await page.getByText('Vakuutan että').click()
+  await page.getByRole('button', { name: 'Tallenna' }).click()
+  await expect(page.getByRole('heading', { name: nimi })).toBeVisible()
+}
+
 test('käyttäjä voi lisätä ja muokata oppimateriaalia', async ({ page }) => {
   const bigPdf = path.join(os.tmpdir(), `aoe-big-edit-${process.pid}.pdf`)
   createSparsePdf(bigPdf, OVER_LIMIT_BYTES)
   try {
+    const { lomake, opts } = kaikkiKentat()
     await Etusivu(page).goto()
-    const { nimi: materiaaliNimi, materiaali } = await luoMateriaali(page)
+    const { nimi: materiaaliNimi, materiaali } = await luoMateriaali(page, undefined, opts)
     const materiaaliNumero = await materiaali.getMateriaaliNumero()
     const omatMateriaalit = await tarkastaMateriaalitLoytyy(page, materiaaliNimi)
 
-    const materiaaliNimiMuutettu = `${materiaaliNimi}_muutettu`
+    const muutettu: Lomake = {
+      ...lomake,
+      nimi: `${materiaaliNimi}_muutettu`,
+      kuvaus: 'Muutettu kuvaus',
+      opiskeluaika: '2h',
+      lisenssi: 'CC BY-SA 4.0',
+      hyodynnetty: { ...lomake.hyodynnetty, name: 'muutettu lähde' }
+    }
     const muokkaaMateriaalia = await omatMateriaalit.startToEditMateriaaliNumero(materiaaliNumero)
 
     // Editing opens on the files step: a brand-new file slot must reject an over-5GB file.
@@ -46,47 +167,32 @@ test('käyttäjä voi lisätä ja muokata oppimateriaalia', async ({ page }) => 
     // Drop the now-empty slot so it can't block navigation to save.
     await page.getByRole('button', { name: 'Poista' }).last().click()
 
+    // One change on every tab.
     const muokkausForm = muokkaaMateriaalia.form
-    await muokkausForm.oppimateriaalinNimi(materiaaliNimiMuutettu)
-    const esikatseluJaTallennut = await muokkausForm.siirryEsikatseluun()
-    const muokattu = await esikatseluJaTallennut.tallenna(materiaaliNimiMuutettu)
+    await muokkausForm.oppimateriaalinNimi(muutettu.nimi)
+    const perustiedot = await muokkausForm.seuraava()
+    await perustiedot.taytaKuvaus(muutettu.kuvaus)
+    const koulutustiedot = await perustiedot.seuraava()
+    await koulutustiedot.valitseKoulutusasteet('varhaiskasvatus')
+    const tarkemmatTiedot = await koulutustiedot.seuraava()
+    await tarkemmatTiedot.asetaOpiskeluaika(muutettu.opiskeluaika)
+    const lisenssitiedot = await tarkemmatTiedot.seuraava()
+    await lisenssitiedot.valitseLisenssi(muutettu.lisenssi)
+    const hyodynnetyt = await lisenssitiedot.seuraava()
+    await page.locator('#name-0').fill(muutettu.hyodynnetty.name)
+    const muokattu = await (await hyodynnetyt.seuraava()).tallenna(muutettu.nimi)
 
     await Etusivu(page).header.sv.click()
-    await muokattu.expectHeading(materiaaliNimiMuutettu)
+    await muokattu.expectHeading(muutettu.nimi)
+    await Etusivu(page).header.fi.click()
+
+    await avaaMuokkaus(page, materiaaliNumero)
+    await tarkastaValilehdet(page, muutettu)
+    await page.getByRole('link', { name: 'Koulutustiedot' }).click()
+    await expect(ngSelect(page, 'educationalLevels')).toContainText('varhaiskasvatus')
   } finally {
     fs.rmSync(bigPdf, { force: true })
   }
-})
-
-test('kohderyhmän ikä säilyy kun materiaalia muokataan ikäkenttiin koskematta', async ({
-  page
-}) => {
-  const targetAgeMin = '7'
-  const targetAgeMax = '12'
-
-  await Etusivu(page).goto()
-  const { nimi: materialName, materiaali } = await luoMateriaali(page, 'Kohderyhmän ikä', {
-    tarkemmatTiedot: { ikaMin: targetAgeMin, ikaMax: targetAgeMax }
-  })
-  await materiaali.expectTargetAgeRange(targetAgeMin, targetAgeMax)
-  const materialId = await materiaali.getMateriaaliNumero()
-
-  const listing = await tarkastaMateriaalitLoytyy(page, materialName)
-  const editForm = (await listing.startToEditMateriaaliNumero(materialId)).form
-
-  // Regression: the age range is stored in INTEGER columns, so GET hands it back as a
-  // number and the wizard patches that straight into its text inputs. Walking through to
-  // save without retyping the fields PUTs numbers back, which used to be rejected as 400.
-  // Stepped through explicitly rather than via siirryEsikatseluun(): only the files step
-  // waits for the upload to finish, and the age fields must be passed by untouched.
-  const perustiedot = await editForm.seuraava()
-  const koulutustiedot = await perustiedot.seuraava()
-  const tarkemmatTiedot = await koulutustiedot.seuraava()
-  const lisenssitiedot = await tarkemmatTiedot.seuraava()
-  const hyodynnetytMateriaalit = await lisenssitiedot.seuraava()
-  const preview = await hyodynnetytMateriaalit.seuraava()
-  const saved = await preview.tallenna(materialName)
-  await saved.expectTargetAgeRange(targetAgeMin, targetAgeMax)
 })
 
 test('epäonnistunut tallennus näyttää virheen eikä tyhjennä esikatselua', async ({ page }) => {
@@ -141,7 +247,7 @@ test('lataamaton tiedosto estää tallennuksen ja sen voi ladata tiedostovälile
   const esikatselu = await uusiMateriaali.taytaUusiMateriaali(nimi)
 
   const tiedostot = await esikatselu.siirryTiedostoValilehdelle()
-  await tiedostot.lisaaTiedosto('test-image.png')
+  await tiedostot.lisaaUusiTiedostoRivi('test-image.png')
   const esikatseluIlmanLatausta = await tiedostot.siirryEsikatseluValilehdelle()
 
   const tiedostotTaas = await esikatseluIlmanLatausta.palaaLataamattomiinTiedostoihin()
@@ -365,38 +471,231 @@ test('käyttäjä voi päivittää materiaalista kaikki linkit kerralla ja julka
   await esikatseluJaTallennut.tallenna(materiaaliNimi)
 })
 
-test('käyttäjä voi luoda materiaalin melkein kaikki kentät täytettynä', async ({ page }) => {
+test('käyttäjä voi luoda materiaalin melkein kaikki kentät täytettynä ja koskematon muokkaus säilyttää ne', async ({
+  page
+}) => {
+  test.setTimeout(2 * 60 * 1000)
+  const { lomake, opts } = kaikkiKentat()
   await Etusivu(page).goto()
-  const { nimi } = await luoMateriaali(page, 'Kaikki kentät', {
+  const { nimi, materiaali } = await luoMateriaali(page, 'Kaikki kentät', {
+    ...opts,
     tiedostot: [{ kieliversiot: { en: 'blank eng', sv: 'blank sv' } }],
-    perustiedot: {
-      tekijanOrganisaatio: '3D Group Oy',
-      kohderyhma: 'Huoltaja',
-      kayttotarkoitus: 'Interaktiivinen materiaali',
-      kuvaus: 'Testi materiaali missä on kaikki kentät käytössä',
-      kansikuva: true
-    },
-    koulutustiedot: { koulutusasteet: ['varhaiskasvatus'] },
-    tarkemmatTiedot: {
-      ominaisuudet: ['tekstitys'],
-      esteet: ['välähtely'],
-      ikaMin: '18',
-      ikaMax: '20',
-      opiskeluaika: '1h 30 min',
-      julkaisija: 'otava',
-      esitietovaatimus: 'matikka'
-    },
-    hyodynnetytMateriaalit: {
-      author: 'koira hyödyntäjä',
-      url: 'https://www.google.com',
-      name: 'google'
-    }
+    perustiedot: { ...opts.perustiedot, tekijanOrganisaatio: '3D Group Oy', kansikuva: true },
+    tarkemmatTiedot: { ...opts.tarkemmatTiedot, esteet: ['välähtely'] }
   })
 
   // Verify the user-uploaded thumbnail is shown (served from the backend API, not a default).
   await expect(page.locator('img[alt="Oppimateriaalin kansikuva"][src*="/api/"]')).toBeVisible()
+  await materiaali.expectTargetAgeRange(lomake.ikaMin, lomake.ikaMax)
+  const id = await materiaali.getMateriaaliNumero()
+  const odotettu = { ...lomake, nimi }
 
-  await tarkastaMateriaalitLoytyy(page, nimi)
+  await avaaMuokkaus(page, id)
+  await tarkastaValilehdet(page, odotettu)
+  await tallenna(page, nimi)
+
+  const form = await avaaMuokkaus(page, id)
+  await tarkastaValilehdet(page, odotettu)
+
+  // The Swedish UI shows the Swedish name.
+  const ruotsiksi = `${nimi} ruotsiksi`
+  await page.getByRole('link', { name: 'Tiedostot' }).click()
+  await form.lisaaNimenKieliversiot('', ruotsiksi)
+  await (await form.siirryEsikatseluun()).tallenna(nimi)
+  await Etusivu(page).header.sv.click()
+  await expect(page.getByRole('heading', { name: ruotsiksi, exact: true })).toBeVisible()
+  await Etusivu(page).header.fi.click()
+
+  // A cleared language falls back to Finnish and stays empty instead of getting a copy.
+  const tyhjennys = await muokkaaMateriaalisivulta(page)
+  await tyhjennys.lisaaNimenKieliversiot('', '')
+  await tyhjennys.lisaaTiedostonKieliversiot('blank eng', '')
+  await (await tyhjennys.siirryEsikatseluun()).tallenna(nimi)
+  await Etusivu(page).header.sv.click()
+  await expect(page.getByRole('heading', { name: nimi, exact: true })).toBeVisible()
+  await Etusivu(page).header.fi.click()
+
+  await muokkaaMateriaalisivulta(page)
+  const kieliversiot = page.getByRole('button', { name: 'Kieliversiot', exact: true })
+  await kieliversiot.nth(0).click()
+  await expect(page.getByRole('textbox', { name: 'Oppimateriaalin nimi (ruotsiksi)' })).toHaveValue(
+    ''
+  )
+  await page.getByRole('button', { name: 'Peruuta' }).click()
+  await kieliversiot.nth(1).click()
+  await expect(
+    page.getByRole('textbox', { name: 'Tiedoston esitysnimi (englanniksi)' })
+  ).toHaveValue('blank eng')
+  await expect(page.getByRole('textbox', { name: 'Tiedoston esitysnimi (ruotsiksi)' })).toHaveValue(
+    ''
+  )
+})
+
+test('välilehdeltä toiselle siirtyminen säilyttää syötetyt tiedot', async ({ page }) => {
+  await Etusivu(page).goto()
+  const omat = await Etusivu(page).header.clickOmatMateriaalit()
+  const uusi = await omat.luoUusiMateriaali()
+  await uusi.form.oppimateriaalinNimi(uusi.randomMateriaaliNimi('Edestakaisin'))
+  await uusi.form.lisaaTiedosto()
+  const perustiedot = await uusi.form.seuraava()
+  await perustiedot.taytaKuvaus('Kuvaus joka kulkee mukana')
+  const koulutustiedot = await perustiedot.seuraava()
+  await koulutustiedot.valitseKoulutusasteet('korkeakoulutus')
+
+  const takaisinPerustietoihin = await koulutustiedot.edellinen()
+  const tiedostot = await takaisinPerustietoihin.edellinen()
+  await tiedostot.seuraava()
+  await expect(page.getByRole('textbox', { name: 'Kuvaus' })).toHaveValue(
+    'Kuvaus joka kulkee mukana'
+  )
+  await klikkaaSeuraava(page)
+  await expect(ngSelect(page, 'educationalLevels')).toContainText('korkeakoulutus')
+
+  await page.getByRole('link', { name: 'Perustiedot' }).click()
+  await expect(page.getByRole('textbox', { name: 'Kuvaus' })).toHaveValue(
+    'Kuvaus joka kulkee mukana'
+  )
+  await page.getByRole('link', { name: 'Esikatselu ja tallennus' }).click()
+  await expect(page.getByText('Kuvaus joka kulkee mukana')).toBeVisible()
+  await expect(page.getByText('korkeakoulutus')).toBeVisible()
+})
+
+test('luonnissa välilehden nimi tallentaa tiedostot kuten Seuraava ja avaa välilehden', async ({
+  page
+}) => {
+  await Etusivu(page).goto()
+  const omat = await Etusivu(page).header.clickOmatMateriaalit()
+  const uusi = await omat.luoUusiMateriaali()
+  const koulutustiedot = page.getByRole('link', { name: 'Koulutustiedot' })
+  await koulutustiedot.click()
+  await expect(page.getByText('Lisää vähintään yksi tiedosto tai linkki')).toBeVisible()
+  await expect(page).toHaveURL(/\/lisaa-oppimateriaali\/1$/)
+
+  const nimi = uusi.randomMateriaaliNimi('Välilehti luonnissa')
+  await uusi.form.oppimateriaalinNimi(nimi)
+  await uusi.form.lisaaTiedosto()
+  await koulutustiedot.click()
+  await page.waitForURL(/\/muokkaa-oppimateriaalia\/\d+\/3$/)
+
+  await page.getByRole('link', { name: 'Tiedostot' }).click()
+  await expect(page.getByRole('textbox', { name: 'Oppimateriaalin nimi*' })).toHaveValue(nimi)
+  await expect(page.getByRole('textbox', { name: 'Tiedosto*' })).toHaveValue('blank.pdf')
+})
+
+test('esikatselu näyttää puuttuvat pakolliset tiedot ja linkin niiden lisäämiseen', async ({
+  page
+}) => {
+  await Etusivu(page).goto()
+  const omat = await Etusivu(page).header.clickOmatMateriaalit()
+  const uusi = await omat.luoUusiMateriaali()
+  await uusi.form.oppimateriaalinNimi(uusi.randomMateriaaliNimi('Puuttuvat tiedot'))
+  await uusi.form.lisaaTiedosto()
+  await uusi.form.seuraava()
+  await page.getByRole('link', { name: 'Esikatselu ja tallennus' }).click()
+
+  await page.getByText('Vakuutan että').click()
+  await expect(page.getByRole('button', { name: 'Tallenna' })).toBeDisabled()
+  const puuttuvat = page.getByRole('link', { name: 'Lisää puuttuva tieto' })
+  await expect(puuttuvat).toHaveCount(6)
+  await puuttuvat.first().click()
+  await expect(page.getByRole('textbox', { name: 'Kuvaus' })).toBeVisible()
+})
+
+test('keskeytys luonnin aikana poistaa luodun luonnoksen', async ({ page }) => {
+  await Etusivu(page).goto()
+  const omat = await Etusivu(page).header.clickOmatMateriaalit()
+  const uusi = await omat.luoUusiMateriaali()
+  const nimi = uusi.randomMateriaaliNimi('Keskeytetty luonti')
+  await uusi.form.oppimateriaalinNimi(nimi)
+  await uusi.form.lisaaTiedosto()
+  await uusi.form.seuraava()
+  const id = Number(page.url().split('/').at(-2))
+
+  const poisto = page.waitForResponse(
+    (r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/v1/material/${id}`)
+  )
+  await page.getByRole('button', { name: 'Keskeytä' }).click()
+  await page.getByRole('button', { name: 'Kyllä' }).click()
+  expect((await poisto).ok()).toBe(true)
+  await page.waitForURL('**/omat-oppimateriaalit')
+  await expect(page.getByText(nimi)).toHaveCount(0)
+})
+
+test('keskeytys muokkauksen aikana hylkää muutokset ja Ei jatkaa muokkausta', async ({ page }) => {
+  const { lomake, opts } = kaikkiKentat()
+  await Etusivu(page).goto()
+  const { nimi, materiaali } = await luoMateriaali(page, 'Keskeytetty muokkaus', opts)
+  const id = await materiaali.getMateriaaliNumero()
+
+  const form = await avaaMuokkaus(page, id)
+  await form.oppimateriaalinNimi(`${nimi} hylätty`)
+  const perustiedot = await form.seuraava()
+  await perustiedot.taytaKuvaus('Hylätty kuvaus')
+
+  await page.getByRole('button', { name: 'Keskeytä' }).click()
+  await page.getByRole('button', { name: 'Ei', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Kuvaus' })).toHaveValue('Hylätty kuvaus')
+
+  await page.getByRole('button', { name: 'Keskeytä' }).click()
+  await page.getByRole('button', { name: 'Kyllä' }).click()
+  await page.waitForURL('**/omat-oppimateriaalit')
+
+  await avaaMuokkaus(page, id)
+  await tarkastaValilehdet(page, { ...lomake, nimi })
+})
+
+test('tallentamattomista muutoksista kysytään ennen lomakkeelta poistumista', async ({ page }) => {
+  await Etusivu(page).goto()
+  const { materiaali } = await luoMateriaali(page, 'Tallentamaton muutos', kaikkiKentat().opts)
+  const id = await materiaali.getMateriaaliNumero()
+
+  const form = await avaaMuokkaus(page, id)
+  const perustiedot = await form.seuraava()
+  const muokkausUrl = page.url()
+  await perustiedot.taytaKuvaus('Tallentamaton kuvaus')
+
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.getByRole('link', { name: 'Omat oppimateriaalit' }).click()
+  await expect(page).toHaveURL(muokkausUrl)
+  await expect(page.getByRole('textbox', { name: 'Kuvaus' })).toHaveValue('Tallentamaton kuvaus')
+
+  const kysymys = new Promise<string>((resolve) =>
+    page.once('dialog', (dialog) => {
+      resolve(dialog.message())
+      void dialog.accept()
+    })
+  )
+  await page.getByRole('link', { name: 'Omat oppimateriaalit' }).click()
+  expect(await kysymys).toContain('Haluatko varmasti keskeyttää')
+  await page.waitForURL('**/omat-oppimateriaalit')
+})
+
+test('poistetun koulutusasteen tarkenteet eivät jää talteen', async ({ page }) => {
+  const { lomake, opts } = kaikkiKentat()
+  await Etusivu(page).goto()
+  const { nimi, materiaali } = await luoMateriaali(page, 'Poistettu koulutusaste', {
+    ...opts,
+    koulutustiedot: {
+      koulutusasteet: ['korkeakoulutus', 'varhaiskasvatus'],
+      tieteenala: 'Matematiikka'
+    }
+  })
+  const id = await materiaali.getMateriaaliNumero()
+
+  const form = await avaaMuokkaus(page, id)
+  await (await form.seuraava()).seuraava()
+  await expect(ngSelect(page, 'branchesOfScience')).toContainText('Matematiikka')
+  await ngSelect(page, 'educationalLevels')
+    .locator('.ng-value', { hasText: lomake.koulutusaste })
+    .locator('.ng-value-icon')
+    .click()
+  await page.getByRole('link', { name: 'Esikatselu ja tallennus' }).click()
+  await tallenna(page, nimi)
+
+  const uudelleen = await avaaMuokkaus(page, id)
+  const koulutustiedot = await (await uudelleen.seuraava()).seuraava()
+  await koulutustiedot.valitseKoulutusasteet(lomake.koulutusaste)
+  await expect(ngSelect(page, 'branchesOfScience')).not.toContainText('Matematiikka')
 })
 
 test('käyttäjä voi luoda kokoelman ja julkaista sen', async ({ page }) => {

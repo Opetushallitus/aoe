@@ -5,6 +5,6 @@ import { Header } from './Header'
 export const MuokkaaMateriaalia = (page: Page) => {
   return {
     header: Header(page),
-    ...MateriaaliFormi(page, true)
+    ...MateriaaliFormi(page)
   }
 }

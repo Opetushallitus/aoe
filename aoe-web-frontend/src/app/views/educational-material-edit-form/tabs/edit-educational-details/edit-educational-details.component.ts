@@ -148,13 +148,6 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.setTitle()
-    this.featureService.newMaterialForm$.subscribe((enabled) => {
-      this.newMaterialForm = enabled
-      if (enabled) {
-        this.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
-      }
-    })
-
     this.form = this.fb.group({
       educationalLevels: this.fb.control(null),
       earlyChildhoodEducationSubjects: this.fb.control(null),
@@ -241,6 +234,12 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
     } else {
       this.form.patchValue(this.materialService.getEducationalMaterialEditForm())
     }
+    this.featureService.newMaterialForm$.subscribe((enabled) => {
+      this.newMaterialForm = enabled
+      if (enabled) {
+        this.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
+      }
+    })
     if (this.educationalLevelsCtrl.value && this.educationalLevelsCtrl.value.length > 0) {
       this.educationalLevelsChange(this.educationalLevelsCtrl.value)
     }
@@ -433,7 +432,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.submitted === false && this.form.dirty && this.form.valid) {
+    if (this.form.dirty && this.form.valid) {
       this.saveData()
     }
 
@@ -502,6 +501,10 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
 
   get upperSecondarySchoolSubjectsOldCtrl(): FormControl {
     return this.form.get('upperSecondarySchoolSubjectsOld') as FormControl
+  }
+
+  get newUpperSecondarySchoolFrameworkCtrl(): FormControl {
+    return this.form.get('newUpperSecondarySchoolFramework') as FormControl
   }
 
   get upperSecondarySchoolCoursesOldCtrl(): FormControl {
@@ -703,17 +706,10 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * Runs on submit. If form is valid and dirty, changed material is saved on sessionStorage.
-   * If form is valid, redirects user to the next tab.
-   */
   onSubmit(): void {
     this.submitted = true
 
     if (this.form.valid) {
-      if (this.form.dirty) {
-        this.saveData()
-      }
       void this.router.navigate(['/muokkaa-oppimateriaalia', this.materialId, this.tabId + 1])
     }
   }

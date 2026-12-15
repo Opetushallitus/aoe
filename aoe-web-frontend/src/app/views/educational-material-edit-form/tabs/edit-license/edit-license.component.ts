@@ -62,15 +62,11 @@ export class EditLicenseComponent implements OnInit, OnDestroy {
       this.koodistoService.updateLicenses()
     })
 
-    if (!this.materialService.getEducationalMaterialID()) {
-      this.form.patchValue(this.material)
-    } else {
-      this.form.patchValue({ id: this.materialService.getEducationalMaterialID() })
-    }
+    this.form.patchValue(this.material)
   }
 
   ngOnDestroy(): void {
-    if (this.submitted === false && this.form.dirty && this.form.valid) {
+    if (this.form.dirty && this.form.valid) {
       this.saveData()
     }
   }
@@ -89,16 +85,9 @@ export class EditLicenseComponent implements OnInit, OnDestroy {
     return this.form.get('license') as FormControl
   }
 
-  /**
-   * Runs on submit. If form is valid and dirty, changed material is saved on sessionStorage.
-   * If form is valid, redirects user to the next tab.
-   */
   onSubmit(): void {
     this.submitted = true
     if (this.form.valid) {
-      if (this.form.dirty) {
-        this.saveData()
-      }
       void this.router.navigate(['/muokkaa-oppimateriaalia', this.materialId, this.tabId + 1])
     }
   }
