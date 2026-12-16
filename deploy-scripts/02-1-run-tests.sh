@@ -18,7 +18,10 @@ function clean {
 }
 
 function run_playwright_tests {
-  $compose up --abort-on-container-exit --quiet-pull --exit-code-from test-runner
+  if ! $compose run --rm --quiet-pull test-runner; then
+    $compose logs --no-color
+    fatal "Playwright tests failed"
+  fi
 }
 
 function main {
