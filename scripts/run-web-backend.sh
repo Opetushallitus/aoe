@@ -8,6 +8,7 @@ function main {
   wait_for_container_to_be_healthy aoe-oidc-server
   wait_for_container_to_be_healthy aoe-postgres
   wait_for_container_to_be_healthy opensearch
+  wait_for_container_to_be_healthy localstack
   $local_up_cmd aoe-web-backend
 }
 
