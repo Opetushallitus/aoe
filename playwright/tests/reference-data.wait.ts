@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, test } from '@playwright/test'
-import { firstKeys } from './helpers/referenceData'
+import { firstKeys, hasReferenceData } from './helpers/referenceData'
 
 const REFERENCE_DATA_TIMEOUT_MS = 8 * 60_000
 const REFERENCE_DATA_POLL_MS = 5_000
@@ -21,7 +21,12 @@ const fetchFinnish = async (request: APIRequestContext, path: string): Promise<u
   }
 }
 
-const unfinishedUpdateChains = async (request: APIRequestContext): Promise<string[]> => {
+const hasFinnishFintoKeywords = async (request: APIRequestContext): Promise<boolean> => {
+  const keywords = await fetchFinnish(request, 'asiasanat')
+  return hasReferenceData(keywords)
+}
+
+const missingReferenceData = async (request: APIRequestContext): Promise<string[]> => {
   const upperSecondarySubjects = await fetchFinnish(request, 'lukio-oppiaineet')
   const upperSecondaryModules = await fetchFinnish(
     request,
@@ -35,22 +40,33 @@ const unfinishedUpdateChains = async (request: APIRequestContext): Promise<strin
   const basicEducationSubjects = await fetchFinnish(request, 'oppiaineet')
   const preparatoryEducationSubjects = await fetchFinnish(request, 'tuva-oppiaineet')
 
-  return Object.entries({
+  const missing = Object.entries({
     setLukionTavoitteetSisallot: upperSecondaryObjectives,
     setAmmattikoulunYTOaineet: vocationalCommonUnits,
     setPerusopetuksenOppiaineet: basicEducationSubjects,
     setTuvaOppiaineetTavoitteet: preparatoryEducationSubjects
   })
-    .filter(([, stored]) => firstKeys(stored) === '')
+    .filter(([, stored]) => !hasReferenceData(stored))
     .map(([setter]) => setter)
+
+  if (missing.length > 0) {
+    return missing
+  }
+
+  // Later imports can succeed even if Finto fails. Check the large vocabulary last.
+  if (await hasFinnishFintoKeywords(request)) {
+    return []
+  }
+
+  return ['setAsiasanat']
 }
 
 test('backend has finished the reference data update', async ({ request }) => {
   test.setTimeout(REFERENCE_DATA_TIMEOUT_MS + 60_000)
 
   await expect
-    .poll(() => unfinishedUpdateChains(request), {
-      message: 'Last setter of these reference data update chains has stored nothing yet',
+    .poll(() => missingReferenceData(request), {
+      message: 'These reference data setters have not stored any Finnish data yet',
       intervals: [REFERENCE_DATA_POLL_MS],
       timeout: REFERENCE_DATA_TIMEOUT_MS
     })
