@@ -10,9 +10,9 @@ source "$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )/common-functions.sh"
 function main {
   require_docker
   use_correct_node_version
-  # The CI stack reuses the local stack's container names and ports.
+  # The CI stack reuses the local env's container names and ports.
   if [ -n "$(docker ps --quiet --filter label=com.docker.compose.project=aoe-local)" ]; then
-    fatal "Local stack is running; stop it first: docker compose -p aoe-local down"
+    fatal "Local env is running; stop it first: docker compose -p aoe-local down"
   fi
   override="$(mktemp)"
   readonly override

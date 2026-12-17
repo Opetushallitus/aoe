@@ -11,11 +11,11 @@ function run_unit_tests {
   popd
 }
 
-function require_local_stack {
+function require_local_env {
   require_docker
   local -r status=$(docker inspect --format '{{.State.Health.Status}}' aoe-web-backend 2>/dev/null || true)
   if [[ "${status}" != "healthy" ]]; then
-    fatal "aoe-web-backend is ${status:-not running}. Start the local stack with 'task start' first."
+    fatal "aoe-web-backend is ${status:-not running}. Start the local env with 'task start' first."
   fi
 }
 
@@ -37,7 +37,7 @@ function run_playwright_tests {
 }
 
 function main {
-  require_local_stack
+  require_local_env
   use_correct_node_version
 
   run_unit_tests

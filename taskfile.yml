@@ -17,7 +17,7 @@ version: "3"
 
 tasks:
   start:
-    desc: Start the local stack at https://demo.aoe.fi/ (wraps start-local-env.sh)
+    desc: Start the local env at https://demo.aoe.fi/ (wraps start-local-env.sh)
     cmd: ./start-local-env.sh
 
   lint:
@@ -31,7 +31,7 @@ tasks:
     desc: Run backend unit tests, then the Playwright tests (wraps run-tests.sh)
     summary: |
       Run the aoe-web-backend unit tests, then the Playwright tests in the
-      Playwright Docker image (as CI) against the running local stack.
+      Playwright Docker image (as CI) against the running local env.
 
       Arguments after -- are passed to `playwright test`:
         --workers=1     run on one worker, as CI does; the default of several
@@ -55,7 +55,7 @@ tasks:
     desc: Generate missing Playwright snapshots in Docker (wraps update-playwright-snapshots.sh)
     summary: |
       Generate missing Linux screenshot baselines with the CI Playwright stack.
-      Existing baselines are not touched. Stop the local stack first:
+      Existing baselines are not touched. Stop the local env first:
         docker compose -p aoe-local down
 
       Arguments after -- are passed to `playwright test`:
@@ -67,7 +67,7 @@ tasks:
   psql:local:
     desc: Open a psql shell to the local database (wraps psql-local.sh)
     summary: |
-      Open a psql shell to the local database in the running local stack.
+      Open a psql shell to the local database in the running local env.
 
       Arguments after -- are passed to psql:
         -c "<sql>"      run one statement and exit

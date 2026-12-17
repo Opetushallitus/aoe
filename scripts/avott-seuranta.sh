@@ -58,7 +58,7 @@ function run_sql_local {
   local container_name
   container_name="$($local_compose ps --quiet aoe-postgres)"
   if [[ -z "$container_name" ]]; then
-    fatal "aoe-postgres container is not running. Start the local stack first."
+    fatal "aoe-postgres container is not running. Start the local env first."
   fi
 
   local sql_flat
