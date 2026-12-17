@@ -5,10 +5,8 @@
     ":pinAllExceptPeerDependencies",
     "customManagers:biomeVersions"
   ],
-  "dependencyDashboard": {
-    "enabled": true,
-    "title": "AOE Renovate Dependency Dashboard"
-  },
+  "dependencyDashboard": true,
+  "dependencyDashboardTitle": "AOE Renovate Dependency Dashboard",
   "dependencyDashboardApproval": true,
   "gitAuthor": "aoe-renovate[bot] <201958700+aoe-renovate[bot]@users.noreply.github.com>",
   "branchPrefix": "github-renovate/",
