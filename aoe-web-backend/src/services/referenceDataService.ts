@@ -19,7 +19,7 @@ import {
   ysoConcepts
 } from '@/models/referenceData'
 import { getReferenceData, saveReferenceData } from '@query/referenceDataQueries'
-import { fetchJson, fetchStream } from '@resource/httpClient'
+import { fetchJson, fetchStream, withHttpRetries } from '@resource/httpClient'
 import { getUnique, label, sortByTargetName, sortByValue } from '@/helpers/referenceData'
 import { z } from 'zod'
 
@@ -349,8 +349,11 @@ const fetchConcepts = async (url: string): Promise<Concept[]> => {
   return concepts
 }
 
+const fetchFintoConcepts = (): Promise<Concept[]> =>
+  withHttpRetries(`${config.EXTERNAL_API.asiasanat}/yso/data`, fetchConcepts)
+
 export async function setAsiasanat(): Promise<void> {
-  const fetched = await fetchConcepts(`${config.EXTERNAL_API.asiasanat}/yso/data`)
+  const fetched = await fetchFintoConcepts()
   const concepts = ysoConcepts.safeParse(fetched)
 
   if (!concepts.success) {

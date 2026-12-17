@@ -1,4 +1,49 @@
+import { setTimeout as delay } from 'node:timers/promises'
+import * as log from '@util/winstonLogger'
 import { z } from 'zod'
+
+class HttpResponseError extends Error {
+  readonly status: number
+
+  constructor(url: string, response: Response) {
+    super(
+      `Error getting data from ${url}: responded with HTTP ${response.status} ${response.statusText}`
+    )
+    this.status = response.status
+  }
+}
+
+const isRetryable = (error: unknown): boolean => {
+  if (error instanceof HttpResponseError) {
+    return error.status === 408 || error.status === 429 || error.status >= 500
+  }
+
+  return error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError')
+}
+
+// Each attempt must start a fresh request and consume its body, which can also time out.
+export const withHttpRetries = <T>(
+  url: string,
+  operation: (url: string) => Promise<T>,
+  maxRetries = 3
+): Promise<T> => {
+  const attempt = async (retries: number): Promise<T> => {
+    try {
+      return await operation(url)
+    } catch (error) {
+      if (retries >= maxRetries || !isRetryable(error)) {
+        throw error
+      }
+
+      const waitMs = 5000 * 2 ** retries + Math.floor(Math.random() * 1000)
+      log.warn(`Retrying ${url} (${retries + 1}/${maxRetries}) in ${waitMs} ms`, error)
+      await delay(waitMs)
+      return attempt(retries + 1)
+    }
+  }
+
+  return attempt(0)
+}
 
 const request = async (
   url: string,
@@ -13,9 +58,7 @@ const request = async (
   if (!response.ok) {
     // Release the connection: an unread body keeps its socket checked out until GC.
     await response.body?.cancel()
-    throw new Error(
-      `Error getting data from ${url}: responded with HTTP ${response.status} ${response.statusText}`
-    )
+    throw new HttpResponseError(url, response)
   }
 
   return response
