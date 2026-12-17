@@ -26,7 +26,7 @@ const hasFinnishFintoKeywords = async (request: APIRequestContext): Promise<bool
   return hasReferenceData(keywords)
 }
 
-const missingReferenceData = async (request: APIRequestContext): Promise<string[]> => {
+const getSettersWithMissingData = async (request: APIRequestContext): Promise<string[]> => {
   const upperSecondarySubjects = await fetchFinnish(request, 'lukio-oppiaineet')
   const upperSecondaryModules = await fetchFinnish(
     request,
@@ -65,7 +65,7 @@ test('backend has finished the reference data update', async ({ request }) => {
   test.setTimeout(REFERENCE_DATA_TIMEOUT_MS + 60_000)
 
   await expect
-    .poll(() => missingReferenceData(request), {
+    .poll(() => getSettersWithMissingData(request), {
       message: 'These reference data setters have not stored any Finnish data yet',
       intervals: [REFERENCE_DATA_POLL_MS],
       timeout: REFERENCE_DATA_TIMEOUT_MS
