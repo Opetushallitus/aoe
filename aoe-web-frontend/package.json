@@ -62,7 +62,7 @@
     "@angular/compiler-cli": "22.3.3",
     "@angular/language-service": "22.3.3",
     "@types/node": "24.19.5",
-    "knip": "6.55.0",
+    "knip": "6.56.0",
     "sass": "1.108.2",
     "typescript": "6.0.3"
   }
