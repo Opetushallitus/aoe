@@ -42,7 +42,7 @@
     "@aws-sdk/credential-provider-node": "3.973.0",
     "@aws-sdk/lib-storage": "3.1190.0",
     "@opensearch-project/opensearch": "2.14.0",
-    "@zip.js/zip.js": "2.25.1",
+    "@zip.js/zip.js": "2.27.0",
     "archiver": "8.0.0",
     "compression": "1.8.2",
     "cors": "2.8.6",
