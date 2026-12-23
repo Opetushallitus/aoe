@@ -63,7 +63,7 @@
     "@angular/language-service": "22.3.3",
     "@types/node": "24.19.5",
     "knip": "6.56.2",
-    "sass": "1.108.2",
+    "sass": "1.109.0",
     "typescript": "6.0.3"
   }
 }
