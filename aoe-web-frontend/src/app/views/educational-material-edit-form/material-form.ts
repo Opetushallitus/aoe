@@ -210,23 +210,28 @@ export const buildMaterialForm = (material: EducationalMaterialForm) =>
 const selects = (levels: { key: string }[], keys: string[]): boolean =>
   levels.some((level) => keys.includes(level.key))
 
-// Details of an education level that is no longer selected must not be saved.
-const unselectedLevelDetails = (levels: { key: string }[]): Partial<EducationalMaterialForm> => ({
+// Details of an education level that is no longer selected must not be shown or saved.
+export const unselectedLevelDetails = (
+  levels: { key: string }[]
+): Partial<EducationalMaterialForm> => ({
   ...(!selects(levels, educationalLevelKeys.earlyChildhood) && {
     earlyChildhoodEducationSubjects: [],
     earlyChildhoodEducationObjectives: [],
-    suitsAllEarlyChildhoodSubjects: false
+    suitsAllEarlyChildhoodSubjects: false,
+    earlyChildhoodEducationFramework: ''
   }),
   ...(!selects(levels, educationalLevelKeys.prePrimary) && {
     prePrimaryEducationSubjects: [],
     prePrimaryEducationObjectives: [],
-    suitsAllPrePrimarySubjects: false
+    suitsAllPrePrimarySubjects: false,
+    prePrimaryEducationFramework: ''
   }),
   ...(!selects(levels, educationalLevelKeys.basicStudy) && {
     basicStudySubjects: [],
     basicStudyObjectives: [],
     basicStudyContents: [],
-    suitsAllBasicStudySubjects: false
+    suitsAllBasicStudySubjects: false,
+    basicStudyFramework: ''
   }),
   ...(!selects(levels, educationalLevelKeys.preparatoryEducation) && {
     preparatoryEducationSubjects: [],
@@ -237,11 +242,13 @@ const unselectedLevelDetails = (levels: { key: string }[]): Partial<EducationalM
     upperSecondarySchoolCoursesOld: [],
     upperSecondarySchoolObjectives: [],
     suitsAllUpperSecondarySubjects: false,
+    upperSecondarySchoolFramework: '',
     upperSecondarySchoolSubjectsNew: [],
     upperSecondarySchoolModulesNew: [],
     upperSecondarySchoolObjectivesNew: [],
     upperSecondarySchoolContentsNew: [],
-    suitsAllUpperSecondarySubjectsNew: false
+    suitsAllUpperSecondarySubjectsNew: false,
+    newUpperSecondarySchoolFramework: ''
   }),
   ...(!selects(levels, educationalLevelKeys.vocational) && {
     vocationalDegrees: [],
@@ -250,7 +257,8 @@ const unselectedLevelDetails = (levels: { key: string }[]): Partial<EducationalM
     vocationalUnits: [],
     vocationalRequirements: [],
     vocationalCommonUnits: [],
-    suitsAllVocationalDegrees: false
+    suitsAllVocationalDegrees: false,
+    vocationalEducationFramework: ''
   }),
   ...(!selects(levels, educationalLevelKeys.selfMotivated) && {
     selfMotivatedEducationSubjects: [],
@@ -260,7 +268,8 @@ const unselectedLevelDetails = (levels: { key: string }[]): Partial<EducationalM
   ...(!selects(levels, educationalLevelKeys.higherEducation) && {
     branchesOfScience: [],
     scienceBranchObjectives: [],
-    suitsAllBranches: false
+    suitsAllBranches: false,
+    higherEducationFramework: ''
   })
 })
 

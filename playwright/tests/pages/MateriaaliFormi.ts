@@ -187,6 +187,19 @@ export const MateriaaliFormi = (page: Page) => {
     valitseKoulutusasteet: async (...asteet: string[]) => {
       await selectFromNgSelect('ng-select#educationalLevels', ...asteet)
     },
+    valitse: async (kentta: string, ...nimet: string[]) => {
+      await selectFromNgSelect(`ng-select#${kentta}`, ...nimet)
+    },
+    poista: async (kentta: string, nimi: string) => {
+      await page
+        .locator(`ng-select#${kentta} .ng-value`, { hasText: nimi })
+        .locator('.ng-value-icon')
+        .click()
+      await page.keyboard.press('Escape')
+    },
+    lisaaAmmatillinenTavoite: async (tavoite: string) => {
+      await lisaaTagiNgSelectiin('ng-select#vocationalRequirements', tavoite)
+    },
     valitseTieteenala: async (...tieteenalat: string[]) => {
       await page.keyboard.press('Escape')
       await page.locator('ng-select#branchesOfScience').click()

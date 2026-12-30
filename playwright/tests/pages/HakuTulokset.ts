@@ -8,14 +8,20 @@ export const HakuTulokset = (page: Page) => {
     })
 
     const toggle = section.getByRole('button', { name, exact: true })
+    const values = section.locator('.form-check-label')
+    const naytaKaikki = section.getByRole('button', { name: 'Näytä kaikki' })
 
     return {
       header: section.getByRole('heading', { name, exact: true }),
       toggle,
       open: async () => {
         await toggle.click()
+        await expect(values.first()).toBeVisible()
+        if (await naytaKaikki.isVisible()) {
+          await naytaKaikki.click()
+        }
       },
-      values: section.locator('.form-check-label')
+      values
     }
   }
 

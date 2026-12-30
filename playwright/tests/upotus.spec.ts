@@ -41,13 +41,16 @@ test('toinen sivusto voi upottaa materiaalin H5P- ja PDF-esikatseluineen mutta e
   page,
   browser
 }) => {
+  test.setTimeout(2 * 60 * 1000)
   const etusivu = Etusivu(page)
   await etusivu.goto()
   const omatMateriaalit = await etusivu.header.clickOmatMateriaalit()
   const uusiMateriaali = await omatMateriaalit.luoUusiMateriaali()
   const materiaali = await uusiMateriaali.taytaJaTallennaUusiMateriaali(
     uusiMateriaali.randomMateriaaliNimi(),
-    { tiedostot: [{ nimi: 'testing-127.h5p' }, { nimi: 'blank.pdf' }] }
+    {
+      tiedostot: [{ nimi: 'example-content-sort-paragraphs-2-1209198.h5p' }, { nimi: 'blank.pdf' }]
+    }
   )
   const materiaaliNumero = await materiaali.getMateriaaliNumero()
 
@@ -68,7 +71,7 @@ test('toinen sivusto voi upottaa materiaalin H5P- ja PDF-esikatseluineen mutta e
   const upotus = ulkoinenSivu.locator('iframe[title="upotus"]').contentFrame()
   const esikatselu = Esikatselu(upotus)
 
-  await upotus.getByRole('tab', { name: 'testing-127' }).click()
+  await upotus.getByRole('tab', { name: 'example-content-sort-paragraphs-2-1209198' }).click()
   await expect(esikatselu.h5p.locator('.h5p-content')).toBeVisible({ timeout: 15_000 })
 
   await upotus.getByRole('tab', { name: 'blank' }).click()

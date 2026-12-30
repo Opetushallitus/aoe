@@ -733,7 +733,10 @@ test('tallentamattomista muutoksista kysytään ennen lomakkeelta poistumista', 
   await page.waitForURL('**/omat-oppimateriaalit')
 })
 
-test('poistetun koulutusasteen tarkenteet eivät jää talteen', async ({ page }) => {
+test('poistetun koulutusasteen tarkenteet eivät jää lomakkeelle, esikatseluun eikä talteen', async ({
+  page
+}) => {
+  test.setTimeout(2 * 60 * 1000)
   const { lomake, opts } = kaikkiKentat()
   await Etusivu(page).goto()
   const { nimi, materiaali } = await luoMateriaali(page, 'Poistettu koulutusaste', {
@@ -746,12 +749,10 @@ test('poistetun koulutusasteen tarkenteet eivät jää talteen', async ({ page }
   const id = await materiaali.getMateriaaliNumero()
 
   const form = await avaaMuokkaus(page, id)
-  await (await form.seuraava()).seuraava()
+  const perustiedot = await form.seuraava()
+  const muokattavatKoulutustiedot = await perustiedot.seuraava()
   await expect(ngSelect(page, 'branchesOfScience')).toContainText('Matematiikka')
-  await ngSelect(page, 'educationalLevels')
-    .locator('.ng-value', { hasText: lomake.koulutusaste })
-    .locator('.ng-value-icon')
-    .click()
+  await muokattavatKoulutustiedot.poista('educationalLevels', lomake.koulutusaste)
   await page.getByRole('link', { name: 'Esikatselu ja tallennus' }).click()
   await tallenna(page, nimi)
 
@@ -759,6 +760,167 @@ test('poistetun koulutusasteen tarkenteet eivät jää talteen', async ({ page }
   const koulutustiedot = await (await uudelleen.seuraava()).seuraava()
   await koulutustiedot.valitseKoulutusasteet(lomake.koulutusaste)
   await expect(ngSelect(page, 'branchesOfScience')).not.toContainText('Matematiikka')
+
+  const perusopetus = 'perusopetuksen vuosiluokat 1-2'
+  const lukio = 'lukiokoulutus'
+  const ammatillinen = 'ammatillinen koulutus'
+  const oppiaine = 'Elämänkatsomustieto'
+  const lukionOppiaine = 'Biologia'
+  const tavoitteet = ngSelect(page, 'basicStudyObjectives')
+  const opetussuunnitelmat = page.getByText('Poistettu opetussuunnitelma: ')
+
+  await koulutustiedot.valitseKoulutusasteet(perusopetus, lukio, ammatillinen)
+  await koulutustiedot.valitse('basicStudySubjects', oppiaine)
+  await koulutustiedot.valitse('upperSecondarySchoolSubjectsNew', lukionOppiaine)
+  await page.locator('#basicStudyFramework').fill('Poistettu opetussuunnitelma: perusopetus')
+  await page.locator('#newUpperSecondarySchoolFramework').fill('Poistettu opetussuunnitelma: lukio')
+  await page
+    .locator('#vocationalEducationFramework')
+    .fill('Poistettu opetussuunnitelma: ammatillinen')
+  await page.getByRole('link', { name: 'Esikatselu ja tallennus' }).click()
+  await expect(opetussuunnitelmat).toHaveCount(3)
+
+  await page.getByRole('link', { name: 'Koulutustiedot' }).click()
+  await koulutustiedot.poista('educationalLevels', perusopetus)
+  await koulutustiedot.poista('educationalLevels', lukio)
+  await koulutustiedot.poista('educationalLevels', ammatillinen)
+  await page.getByRole('link', { name: 'Esikatselu ja tallennus' }).click()
+  await expect(page.getByText('Vakuutan että')).toBeVisible()
+  await expect(opetussuunnitelmat).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Koulutustiedot' }).click()
+  await koulutustiedot.valitseKoulutusasteet(perusopetus, lukio, ammatillinen)
+  await expect(page.locator('#vocationalEducationFramework')).toHaveValue('')
+  await expect(ngSelect(page, 'upperSecondarySchoolSubjectsNew')).not.toContainText(lukionOppiaine)
+  await expect(ngSelect(page, 'basicStudySubjects')).not.toContainText(oppiaine)
+  await expect(tavoitteet).toBeHidden()
+  await koulutustiedot.valitse('basicStudySubjects', oppiaine)
+  await expect(tavoitteet).toBeVisible()
+  await expect(page.locator('#basicStudyFramework')).toHaveValue('')
+})
+
+test('poistetun oppiaineen, moduulin ja tutkinnon tarkenteet poistuvat lomakkeelta', async ({
+  page
+}) => {
+  test.setTimeout(3 * 60 * 1000)
+  const omaTavoite = 'Itse kirjoitettu tavoite'
+  // Each field in the order it is filled: the choice that is removed with its parent, and the one that stays.
+  const valinnat = [
+    { kentta: 'basicStudySubjects', poistuva: 'Biologia', jaava: 'Elämänkatsomustieto' },
+    {
+      kentta: 'basicStudyObjectives',
+      poistuva: 'T4 ohjata oppilasta ymmärtämään perinnöllisyyden',
+      jaava: 'T5 ohjata oppilasta tuntemaan katsomusvapaus'
+    },
+    {
+      kentta: 'basicStudyContents',
+      poistuva: 'S1 Biologinen tutkimus',
+      jaava: 'S2 Etiikan perusteita'
+    },
+    {
+      kentta: 'preparatoryEducationSubjects',
+      poistuva: 'Lukiokoulutuksen opinnot',
+      jaava: 'Arjen taidot'
+    },
+    {
+      kentta: 'preparatoryEducationObjectives',
+      poistuva: 'saavuttaa riittävän taidon lukion opetuskielessä',
+      jaava: 'kehittää kotitalousosaamistaan'
+    },
+    {
+      kentta: 'upperSecondarySchoolSubjectsNew',
+      poistuva: 'Biologia',
+      jaava: 'Elämänkatsomustieto'
+    },
+    {
+      kentta: 'upperSecondarySchoolModulesNew',
+      poistuva: 'Elämä ja evoluutio',
+      jaava: 'Minä ja hyvä elämä'
+    },
+    {
+      kentta: 'upperSecondarySchoolObjectivesNew',
+      poistuva: 'osaa jäsentää nykyisen eliökunnan rakenteen',
+      jaava: 'ymmärtää hyvän elämän pohtimiseen'
+    },
+    {
+      kentta: 'upperSecondarySchoolContentsNew',
+      poistuva: 'luokittelun periaatteet',
+      jaava: 'minuus, elämänkatsomus'
+    },
+    {
+      kentta: 'vocationalDegrees',
+      poistuva: 'Elintarvikealan perustutkinto',
+      jaava: 'Ajoneuvoalan perustutkinto'
+    },
+    {
+      kentta: 'vocationalUnits',
+      poistuva: 'Elintarviketuotannossa toimiminen',
+      jaava: 'Ajoneuvon huoltotyöt'
+    },
+    {
+      kentta: 'vocationalRequirements',
+      poistuva: 'määrittelee elintarvikeketjun',
+      jaava: 'noudattaa työaikoja'
+    }
+  ]
+  const ylimmat = [
+    'basicStudySubjects',
+    'preparatoryEducationSubjects',
+    'upperSecondarySchoolSubjectsNew',
+    'vocationalDegrees'
+  ]
+  const oppiaineetJaTutkinnot = valinnat.filter(({ kentta }) => ylimmat.includes(kentta))
+  const tarkenteet = valinnat.filter(({ kentta }) => !ylimmat.includes(kentta))
+
+  await Etusivu(page).goto()
+  const { nimi, materiaali } = await luoMateriaali(page, 'Poistettu oppiaine')
+  const id = await materiaali.getMateriaaliNumero()
+  const form = await avaaMuokkaus(page, id)
+  const koulutustiedot = await (await form.seuraava()).seuraava()
+  await koulutustiedot.valitseKoulutusasteet(
+    'perusopetuksen vuosiluokat 7-9',
+    'tutkintoon valmentava koulutus, TUVA',
+    'lukiokoulutus',
+    'ammatillinen koulutus'
+  )
+  for (const { kentta, poistuva, jaava } of valinnat) {
+    await koulutustiedot.valitse(kentta, poistuva, jaava)
+  }
+  await koulutustiedot.lisaaAmmatillinenTavoite(omaTavoite)
+  await page.getByRole('link', { name: 'Esikatselu ja tallennus' }).click()
+  await tallenna(page, nimi)
+
+  const uudelleen = await avaaMuokkaus(page, id)
+  const tallennetut = await (await uudelleen.seuraava()).seuraava()
+  for (const { kentta, poistuva, jaava } of valinnat) {
+    await expect(ngSelect(page, kentta)).toContainText(poistuva)
+    await expect(ngSelect(page, kentta)).toContainText(jaava)
+  }
+
+  for (const { kentta, poistuva } of oppiaineetJaTutkinnot) {
+    await tallennetut.poista(kentta, poistuva)
+  }
+  for (const { kentta, poistuva, jaava } of tarkenteet) {
+    await expect(ngSelect(page, kentta)).not.toContainText(poistuva)
+    await expect(ngSelect(page, kentta)).toContainText(jaava)
+  }
+  await expect(ngSelect(page, 'vocationalRequirements')).toContainText(omaTavoite)
+
+  await page.locator('#basicStudyFramework').fill('Poistettu opetussuunnitelma: perusopetus')
+  await page.locator('#newUpperSecondarySchoolFramework').fill('Poistettu opetussuunnitelma: lukio')
+  for (const { kentta, jaava } of oppiaineetJaTutkinnot) {
+    await tallennetut.poista(kentta, jaava)
+  }
+  for (const { kentta } of tarkenteet) {
+    await expect(ngSelect(page, kentta)).toBeHidden()
+  }
+  await page.getByRole('link', { name: 'Esikatselu ja tallennus' }).click()
+  await expect(page.getByText('Vakuutan että')).toBeVisible()
+  for (const { jaava } of tarkenteet) {
+    await expect(page.getByText(jaava)).toHaveCount(0)
+  }
+  await expect(page.getByText(omaTavoite)).toHaveCount(0)
+  await expect(page.getByText('Poistettu opetussuunnitelma: ')).toHaveCount(0)
 })
 
 test('käyttäjä voi luoda kokoelman ja julkaista sen', async ({ page }) => {
