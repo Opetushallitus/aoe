@@ -37,14 +37,7 @@
     "faq": "Usein kysytyt kysymykset",
     "userMaterials": "Omat oppimateriaalit",
     "addMaterial": {
-      "main": "Luo uusi materiaali",
-      "files": "Tiedostot",
-      "basic": "Perustiedot",
-      "education": "Koulutustiedot",
-      "extended": "Tarkemmat tiedot",
-      "license": "Lisenssitiedot",
-      "references": "Hyödynnetyt materiaalit",
-      "preview": "Esikatselu ja tallennus"
+      "main": "Luo uusi materiaali"
     },
     "editMaterial": {
       "main": "Oppimateriaalin muokkaus",
@@ -238,15 +231,9 @@
       "cancel": "Peruuta",
       "close": "Sulje",
       "delete": "Poista",
-      "discard": "Hylkää virheelliset tiedostot",
       "next": "Seuraava",
       "previous": "Edellinen",
       "required": "Pakollinen",
-      "retry": "Yritä uudelleen",
-      "pattern": {
-        "url": "Aseta etuliite http:// tai https://",
-        "numeric": "Vain numerot ovat sallittuja"
-      },
       "min": "Vähintään: ",
       "max": "Enintään: ",
       "save": "Tallenna",
@@ -261,7 +248,6 @@
       },
       "replaceFile": "Korvaa tiedosto",
       "replaceLink": "Korvaa linkki",
-      "uploadActive": "Materiaalin lataus käynnissä",
       "uploadError": "Osa latauksista keskeytyi tai epäonnistui",
       "saveError": "Tallennus epäonnistui. Yritä uudelleen.",
       "invalidFields": "Korjaa aiempien välilehtien virheelliset kentät ennen tallennusta.",
@@ -296,7 +282,6 @@
         "preview": "Esikatselu ja tallennus"
       },
       "files": {
-        "alert": "Voit tallentaa oman oppimateriaalisi tai linkittää sen avointen oppimateriaalien palveluun tämän lomakkeen avulla. Oppimateriaalin tallentamista varten sinun tulee lisätä muutama tieto oppimateriaalista sekä valita sille sopiva lisenssi. Nämä tiedot helpottavat muita käyttäjiä löytämään oppimateriaalisi sekä kertovat miten oppimateriaaliasi voi käyttää. Jokaisen kentän kohdalla on pieni kysymysmerkki josta saat tarvittaessa lisätietoa. Lataa ensiksi oppimateriaalisi tiedosto(t) tai linkitä oppimateriaalisi ja jatka sitten täydentämään materiaalisi perustiedot. Kieliversiot-painikkeesta voit halutessasi lisätä nimille ja kuvaukselle suomen, ruotsin tai englanninkielisen käännöksen, jotta näillä kielillä palvelua käyttävät saavat kokonaisen kuvan millainen materiaalisi on.",
         "materialName": {
           "label": {
             "fi": "Oppimateriaalin nimi",
@@ -311,7 +296,6 @@
         },
         "file": {
           "title": ". materiaali",
-          "tooltip": "Lataa tässä ne tiedostot joista oppimateriaalisi koostuu. Voit myös linkittää oppimateriaalisi, jos se sijaitsee jossain avoimesti ja pitkäikäisesti kenen tahansa saatavilla. Ensimmäinen tiedosto on myös esikatselussa ensimmäisenä auki.",
           "or": "tai",
           "inputs": {
             "file": {
@@ -352,12 +336,10 @@
           "notUploaded": "Osa tiedostoista on vielä lataamatta. Lataa ne Tiedostot-välilehdellä."
         },
         "uploadedFiles": {
-          "title": "Ladatut tiedostot",
           "fileOrLink": "Tiedosto/linkki",
           "displayName": "Esitysnimi",
           "language": "Kieli",
-          "subtitles": "Tekstitykset",
-          "actions": "Toiminnot"
+          "subtitles": "Tekstitykset"
         }
       },
       "basicDetails": {

@@ -1,6 +1,5 @@
-import { inject, NgModule } from '@angular/core'
+import { NgModule } from '@angular/core'
 import { RouterModule, Routes } from '@angular/router'
-import { FeatureService } from '@services/feature.service'
 
 // Import Containers
 import { DefaultLayoutComponent } from './containers'
@@ -26,7 +25,6 @@ import {
   EducationalMaterialEditFormComponent,
   EducationalMaterialRatingsComponent,
   EducationalMaterialViewComponent,
-  EducationalResourceFormComponent,
   HelpViewComponent,
   LogoutViewComponent,
   MainViewComponent,
@@ -134,27 +132,12 @@ export const routes: Routes = [
       {
         path: 'lisaa-oppimateriaali',
         component: EducationalMaterialEditFormComponent,
-        canMatch: [() => inject(FeatureService).newMaterialForm$],
         canActivate: [AuthGuard, AcceptanceGuard, DisableFormsGuard],
         runGuardsAndResolvers: 'always'
       },
       {
         path: 'lisaa-oppimateriaali/:tabId',
         component: EducationalMaterialEditFormComponent,
-        canMatch: [() => inject(FeatureService).newMaterialForm$],
-        canActivate: [AuthGuard, AcceptanceGuard, DisableFormsGuard],
-        canDeactivate: [UnsavedChangesGuard],
-        runGuardsAndResolvers: 'always'
-      },
-      {
-        path: 'lisaa-oppimateriaali',
-        component: EducationalResourceFormComponent,
-        canActivate: [AuthGuard, AcceptanceGuard, DisableFormsGuard],
-        runGuardsAndResolvers: 'always'
-      },
-      {
-        path: 'lisaa-oppimateriaali/:tabId',
-        component: EducationalResourceFormComponent,
         canActivate: [AuthGuard, AcceptanceGuard, DisableFormsGuard],
         canDeactivate: [UnsavedChangesGuard],
         runGuardsAndResolvers: 'always'

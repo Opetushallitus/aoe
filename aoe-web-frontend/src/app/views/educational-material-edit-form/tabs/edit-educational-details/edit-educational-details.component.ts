@@ -27,7 +27,6 @@ import {
 } from '@shared/shared.module'
 import { KoodistoService } from '@services/koodisto.service'
 import { educationalLevelKeys } from '@constants/educational-level-keys'
-import { FeatureService } from '@services/feature.service'
 import { PublishCheck, publishCheck } from '../../../../shared/publish-check'
 import { EducationalLevel } from '@models/koodisto/educational-level'
 import { EducationalMaterialForm } from '@models/educational-material-form'
@@ -109,7 +108,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
   hasBasicStudies = false
   hasPreparatoryEducation = false
   hasUpperSecondarySchool = false
-  newMaterialForm = false
+  // Opening a saved material runs the same change handlers, and must not clear anything.
   private savedDetailsRestored = false
   hasUpperSecondarySchoolSubjectsOld = false
   hasUpperSecondarySchoolSubjectsNew = false
@@ -133,8 +132,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
     private translate: TranslateService,
     private koodistoService: KoodistoService,
     private router: Router,
-    private titleService: Title,
-    private featureService: FeatureService
+    private titleService: Title
   ) {}
 
   ngOnInit(): void {
@@ -151,12 +149,6 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
       this.koodistoService.updateSpecialistVocationalQualifications()
       this.koodistoService.updateVocationalCommonUnits()
       this.koodistoService.updateScienceBranches()
-    })
-    this.featureService.newMaterialForm$.subscribe((enabled) => {
-      this.newMaterialForm = enabled
-      if (enabled) {
-        this.form.controls.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
-      }
     })
     // Restore the has* flags and koodisto options for what the material already has; an empty list keeps the defaults.
     const controls = this.form.controls
@@ -428,11 +420,6 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
     ].some((control) => control.value.length > 0)
   }
 
-  // Opening a saved material runs the same change handlers, and must not clear anything.
-  private get clearsDetails(): boolean {
-    return this.newMaterialForm && this.savedDetailsRestored
-  }
-
   /**
    * Drops the choices whose option went away when a subject, module, degree or unit was removed.
    * Choices that never were an option, such as free-typed ones, are kept.
@@ -443,7 +430,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
     previousOptions: AlignmentObjectExtended[] | undefined,
     options: AlignmentObjectExtended[]
   ): boolean {
-    if (!this.newMaterialForm || !previousOptions) {
+    if (!previousOptions) {
       return false
     }
     // Saved choices have string keys, koodisto options may have numbers.
@@ -460,15 +447,12 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
   }
 
   get missing(): PublishCheck['invalid'] {
-    return publishCheck(this.form.value, {
-      newForm: this.newMaterialForm,
-      legacyUpperSecondary: !this.newMaterialForm
-    }).invalid
+    return publishCheck(this.form.value).invalid
   }
 
   /**
    * Runs on educational levels change. Sets hasX-type educational level boolean values.
-   * With the new form on, clears the details of the levels that are not selected.
+   * Clears the details of the levels that are not selected.
    * @param value
    */
   educationalLevelsChange(value: EducationalMaterialForm['educationalLevels']): void {
@@ -487,16 +471,14 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
     this.hasUpperSecondarySchool =
       value.filter((e: any) => educationalLevelKeys.upperSecondary.includes(e.key)).length > 0
 
-    if (this.newMaterialForm) {
-      this.form.patchValue(unselectedLevelDetails(value))
-      this.form.controls.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
-      if (!this.hasUpperSecondarySchool) {
-        this.form.controls.currentUpperSecondarySchoolSelected.setValue(false)
-        this.upperSecondarySchoolCoursesOld = []
-        this.upperSecondarySchoolModulesNew = []
-        this.upperSecondarySchoolObjectivesNew = []
-        this.upperSecondarySchoolContentsNew = []
-      }
+    this.form.patchValue(unselectedLevelDetails(value))
+    this.form.controls.newUpperSecondarySchoolSelected.setValue(this.hasUpperSecondarySchool)
+    if (!this.hasUpperSecondarySchool) {
+      this.form.controls.currentUpperSecondarySchoolSelected.setValue(false)
+      this.upperSecondarySchoolCoursesOld = []
+      this.upperSecondarySchoolModulesNew = []
+      this.upperSecondarySchoolObjectivesNew = []
+      this.upperSecondarySchoolContentsNew = []
     }
 
     this.hasVocationalEducation =
@@ -519,7 +501,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
 
       this.koodistoService.updateBasicStudyObjectives(ids)
       this.koodistoService.updateBasicStudyContents(ids)
-    } else if (this.clearsDetails) {
+    } else if (this.savedDetailsRestored) {
       this.form.patchValue({
         basicStudyObjectives: [],
         basicStudyContents: [],
@@ -536,7 +518,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
     if (this.hasPreparatoryEducationSubjects) {
       const ids = value.map((degree: AlignmentObjectExtended) => degree.key).join(',')
       this.koodistoService.updatePreparatoryObjectives(ids)
-    } else if (this.clearsDetails) {
+    } else if (this.savedDetailsRestored) {
       this.form.patchValue({ preparatoryEducationObjectives: [] })
     }
   }
@@ -553,7 +535,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
       const ids = value.map((subject: AlignmentObjectExtended) => subject.key).join(',')
 
       this.koodistoService.updateUpperSecondarySchoolCoursesOld(ids)
-    } else if (this.clearsDetails) {
+    } else if (this.savedDetailsRestored) {
       this.form.patchValue({ upperSecondarySchoolCoursesOld: [] })
       this.upperSecondarySchoolCoursesOld = []
     }
@@ -571,7 +553,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
       const ids = value.map((subject: AlignmentObjectExtended) => subject.key).join(',')
 
       this.koodistoService.updateUpperSecondarySchoolModulesNew(ids)
-    } else if (this.clearsDetails) {
+    } else if (this.savedDetailsRestored) {
       this.form.patchValue({
         upperSecondarySchoolModulesNew: [],
         newUpperSecondarySchoolFramework: ''
@@ -594,7 +576,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
 
       this.koodistoService.updateUpperSecondarySchoolObjectivesNew(ids)
       this.koodistoService.updateUpperSecondarySchoolContentsNew(ids)
-    } else if (this.clearsDetails) {
+    } else if (this.savedDetailsRestored) {
       this.form.patchValue({
         upperSecondarySchoolObjectivesNew: [],
         upperSecondarySchoolContentsNew: []
@@ -621,7 +603,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
       const ids = degrees.map((degree: AlignmentObjectExtended) => degree.key).join(',')
 
       this.koodistoService.updateVocationalUnits(ids)
-    } else if (this.clearsDetails) {
+    } else if (this.savedDetailsRestored) {
       this.form.patchValue({ vocationalUnits: [] })
       this.vocationalUnitsChange([])
     }
@@ -639,7 +621,7 @@ export class EditEducationalDetailsComponent implements OnInit, OnDestroy {
       const ids = value.map((degree: AlignmentObjectExtended) => degree.key).join(',')
 
       this.koodistoService.updateVocationalRequirements(ids)
-    } else if (this.clearsDetails) {
+    } else if (this.savedDetailsRestored) {
       this.form.patchValue({ vocationalRequirements: [] })
     }
   }

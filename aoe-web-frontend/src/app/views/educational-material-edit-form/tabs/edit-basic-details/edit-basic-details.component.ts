@@ -8,10 +8,8 @@ import {
   OnInit,
   Output,
   TemplateRef,
-  ChangeDetectionStrategy,
-  inject
+  ChangeDetectionStrategy
 } from '@angular/core'
-import { toSignal } from '@angular/core/rxjs-interop'
 import { KeyValue, NgClass } from '@angular/common'
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms'
 import { Router } from '@angular/router'
@@ -32,7 +30,6 @@ import { ProgressbarComponent } from 'ngx-bootstrap/progressbar'
 import { NgSelectComponent } from '@ng-select/ng-select'
 import { TooltipButtonComponent } from '@components/tooltip-button/tooltip-button.component'
 import { authorGroup, organizationGroup } from '../../material-form'
-import { FeatureService } from '@services/feature.service'
 import { PublishCheck, publishCheck } from '../../../../shared/publish-check'
 
 @Component({
@@ -63,7 +60,6 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
   exampleDescriptionModalRef: BsModalRef
   submitted = false
   showErrors = (control: AbstractControl) => shouldShowErrors(control, this.submitted)
-  newMaterialForm = toSignal(inject(FeatureService).newMaterialForm$, { initialValue: false })
   addCustomItem = addCustomItem
   organizationSubscription: Subscription
   organizations: KeyValue<string, string>[]
@@ -179,8 +175,7 @@ export class EditBasicDetailsComponent implements OnInit, OnDestroy {
   }
 
   get missing(): PublishCheck['invalid'] {
-    const newForm = this.newMaterialForm()
-    return publishCheck(this.form.value, { newForm, legacyUpperSecondary: !newForm }).invalid
+    return publishCheck(this.form.value).invalid
   }
 
   get descriptionCtrl() {

@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core'
-import { FormArray } from '@angular/forms'
 import {
   HttpClient,
   HttpErrorResponse,
@@ -7,19 +6,8 @@ import {
   HttpEventType,
   HttpHeaders
 } from '@angular/common/http'
-import {
-  catchError,
-  concatMap,
-  delay,
-  map,
-  mergeMap,
-  retryWhen,
-  take,
-  takeLast,
-  tap,
-  toArray
-} from 'rxjs/operators'
-import { BehaviorSubject, EMPTY, from, Observable, of, Subject, throwError } from 'rxjs'
+import { catchError, delay, map, mergeMap, retryWhen, take, tap } from 'rxjs/operators'
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs'
 import { TranslateService } from '@ngx-translate/core'
 import { z } from 'zod'
 
@@ -29,7 +17,6 @@ import { EducationalMaterial } from '@models/educational-material'
 import { UploadMessage } from '@models/upload-message'
 import { EducationalMaterialCard } from '@models/educational-material-card'
 import { AlignmentObjectExtended } from '@models/alignment-object-extended'
-import { UploadedFile } from '@models/uploaded-file'
 import { Attachment } from '@models/backend/attachment'
 import { EducationalMaterialForm } from '@models/educational-material-form'
 import { EducationalMaterialPut } from '@models/educational-material-put'
@@ -49,19 +36,10 @@ export class MaterialService {
   private educationalMaterialID$$: BehaviorSubject<number | null> = new BehaviorSubject<
     number | null
   >(null)
-  private uploadedFiles$$: BehaviorSubject<UploadedFile[] | null> = new BehaviorSubject<
-    UploadedFile[] | null
-  >(null)
-  private uploadResponses$$: BehaviorSubject<UploadMessage[]> = new BehaviorSubject<
-    UploadMessage[]
-  >([])
 
   public lang: string = this.translate.getCurrentLang()
-  public pendingFiles?: FormArray
   public createdDraftId?: number
   public material$$: Subject<EducationalMaterial> = new Subject<EducationalMaterial>()
-  public uploadedFiles$: Observable<UploadedFile[] | null> = this.uploadedFiles$$.asObservable()
-  public uploadResponses$: Observable<UploadMessage[]> = this.uploadResponses$$.asObservable()
   public educationalMaterialID$: Observable<number> = this.educationalMaterialID$$
     .asObservable()
     .pipe(map((id: number | null) => (id !== null ? id : 0)))
@@ -85,86 +63,12 @@ export class MaterialService {
     this.educationalMaterialID$$.next(null)
   }
 
-  clearUploadedFiles(): void {
-    this.uploadedFiles$$.next(null)
-  }
-
-  clearUploadResponses(): void {
-    this.uploadResponses$$.next([])
-  }
-
   getEducationalMaterialID(): number | null {
     return this.educationalMaterialID$$.getValue()
   }
 
   setEducationalMaterialID(id: number): void {
     this.educationalMaterialID$$.next(id)
-  }
-
-  getUploadedFiles(): UploadedFile[] | null {
-    return this.uploadedFiles$$.getValue()
-  }
-
-  getUploadResponses(): UploadMessage[] {
-    return this.uploadResponses$$.getValue()
-  }
-
-  /**
-   * Generic function to run concurrently multiple upload tasks defined as observables.
-   * @param tasks {{ observable: Observable<any>; metadata: any }[]}
-   * @param completedIndexes
-   */
-  runConcurrentTasks(
-    tasks: { observable: Observable<any>; metadata: any }[],
-    completedIndexes: Set<number>
-  ): Observable<{ results: UploadMessage; metadata: any }[]> {
-    return from(tasks).pipe(
-      // delay(2000),
-      concatMap(
-        (task: { observable: Observable<any>; metadata: any }, index: number): Observable<any> =>
-          completedIndexes.has(index)
-            ? EMPTY // Optionally NEVER - subscription callback not invoked.
-            : task.observable.pipe(
-                tap((um: UploadMessage): void => {
-                  this.uploadResponses$$.getValue()[index] = um
-                }),
-                takeLast(1),
-                map((um: UploadMessage): { results: any; metadata: UploadMessage } => ({
-                  results: um,
-                  metadata: task.metadata
-                })),
-                catchError(() =>
-                  of({
-                    results: { status: 'progress', message: 'Failed', visible: true },
-                    metadata: task.metadata
-                  })
-                )
-              )
-      ),
-      toArray()
-    )
-  }
-
-  /**
-   * Save link materials to an educational material.
-   * @param data
-   */
-  postLinks(data: LinkPost): Observable<UploadMessage> {
-    return this.postLink(data, this.educationalMaterialID$$.getValue()).pipe(
-      map(
-        (
-          response: any
-        ): { message: number; status: string; visible: boolean; statusHTTP: number } => ({
-          status: 'completed',
-          message: 100,
-          visible: true,
-          statusHTTP: response.status
-        })
-      ),
-      catchError((err: HttpErrorResponse) =>
-        of({ status: 'error', message: 100, visible: true, statusHTTP: err.status })
-      )
-    )
   }
 
   postLink(payload: LinkPost, educationalMaterialID: number): Observable<LinkPostResponse> {
@@ -187,58 +91,6 @@ export class MaterialService {
     return this.http
       .post<unknown>(`${urls.backendUrlV2}/material`, { name })
       .pipe(map((response): number => createdMaterialSchema.parse(response).id))
-  }
-
-  /**
-   * @param {FormData} data
-   * @returns {Observable<UploadMessage>} Upload message
-   */
-  uploadSingleFileToEducationalMaterial(data: FormData): Observable<UploadMessage> {
-    const uploadUrl: string = `${
-      urls.backendUrlV2
-    }/material/file/${this.educationalMaterialID$$.getValue()}/upload`
-    let prevProgress: number = 0
-    let nextProgress: number = 0
-    return this.http
-      .post<FormData>(uploadUrl, data, {
-        headers: new HttpHeaders({
-          Accept: 'application/json'
-        }),
-        reportUploadProgress: true,
-        observe: 'events'
-      })
-      .pipe(
-        map((event: HttpEvent<any>) => {
-          prevProgress = nextProgress
-          switch (event.type) {
-            case HttpEventType.UploadProgress:
-              nextProgress = Math.round((100 * event.loaded) / event.total)
-              return { status: 'progress', message: prevProgress, visible: true }
-            case HttpEventType.Response:
-              return {
-                status: 'completed',
-                message: prevProgress,
-                response: event.body,
-                visible: true,
-                statusHTTP: event.status
-              }
-          }
-        }),
-        // retryWhen((errors: Observable<any>) =>
-        //   errors.pipe(
-        //     delay(1000),
-        //     tap((err): void => {
-        //       console.log('Retry after an error:', err);
-        //     }),
-        //     take(1), // 1 extra trial after the original request.
-        //     mergeMap((error) => throwError(error)),
-        //   ),
-        // ),
-        // timeout(3000),
-        catchError((err) =>
-          of({ status: 'error', message: prevProgress, visible: true, statusHTTP: err.status })
-        )
-      )
   }
 
   uploadSubtitle(fileId: string, data: FormData): Observable<AttachmentPostResponse> {
@@ -782,64 +634,6 @@ export class MaterialService {
           catchError(MaterialService.handleError)
         )
     }
-  }
-
-  /**
-   * Updates uploaded files of an educational material.
-   * @param {number} educationalMaterialID
-   */
-  updateUploadedFiles(educationalMaterialID: number | string): Observable<void> {
-    return this.http
-      .get<any>(`${urls.backendUrl}/material/${educationalMaterialID}`, {
-        headers: new HttpHeaders({
-          Accept: 'application/json'
-        })
-      })
-      .pipe(
-        map((res: any): void => {
-          const materials = res.materials.map(
-            (
-              m
-            ): {
-              displayName: any
-              file: any
-              id: any
-              language: any
-              link: any
-              subtitles: any
-            } => ({
-              id: m.id,
-              language: m.language,
-              file: m.originalfilename,
-              link: m.link,
-              displayName: m.displayName,
-              subtitles: res.attachments
-                .filter((a: Attachment): boolean => a.materialid === m.id)
-                .map(
-                  (
-                    a: Attachment
-                  ): {
-                    default: boolean
-                    id: number
-                    kind: string
-                    label: string
-                    src: null
-                    srclang: string
-                  } => ({
-                    id: a.id,
-                    src: null,
-                    default: a.defaultfile,
-                    kind: a.kind,
-                    label: a.label,
-                    srclang: a.srclang
-                  })
-                )
-            })
-          )
-          this.uploadedFiles$$.next(deduplicate(materials, 'id'))
-        }),
-        catchError((err) => of(err))
-      )
   }
 
   /**

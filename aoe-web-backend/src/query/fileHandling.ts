@@ -39,7 +39,7 @@ import { finished, pipeline } from 'node:stream/promises'
 import os from 'node:os'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { updateDownloadCounter } from './analyticsQueries'
-import { storedLanguages, withLanguages } from './langTextQueries'
+import { storedLanguages } from './langTextQueries'
 import MulterFile = Express.Multer.File
 import { IClient } from 'pg-promise/typescript/pg-subset'
 import { z } from 'zod'
@@ -424,20 +424,11 @@ const upsertMaterialDisplayName = async (
       transaction: t
     })
 
-    // Flag off keeps the old fallback that fills an empty language.
-    const displayName = config.APPLICATION_CONFIG.isNewMaterialFormEnabled
-      ? fileDetails.displayName[language]
-      : fileDetails.displayName[language] ||
-        materialDisplayName?.displayName ||
-        fileDetails.displayName.en ||
-        fileDetails.displayName.fi ||
-        fileDetails.displayName.sv
-
     // Perform the upsert operation for the current language
     await MaterialDisplayName.upsert(
       {
         id: materialDisplayName?.id,
-        displayName,
+        displayName: fileDetails.displayName[language],
         language,
         materialId: materialId || materialDisplayName?.materialId
       },
@@ -455,15 +446,14 @@ export async function insertDataToDisplayName(
   fileDetails: any
 ) {
   if (fileDetails.displayName && materialid) {
-    const displayNames = withLanguages(fileDetails.displayName)
-    const languages = storedLanguages(displayNames)
+    const languages = storedLanguages(fileDetails.displayName)
     await t.none(
       'DELETE FROM materialdisplayname WHERE materialid = $1 AND materialid IN (SELECT id FROM material WHERE educationalmaterialid = $2) AND language <> ALL($3::lang[])',
       [materialid, educationalmaterialid, languages]
     )
 
     for (const lang of languages) {
-      const displayName = displayNames[lang] || ''
+      const displayName = fileDetails.displayName[lang] || ''
       await t.none(
         'INSERT INTO materialdisplayname (displayname, language, materialid) (SELECT $1,$2,$3 where $3 in (select id from material where educationalmaterialid = $4)) ON CONFLICT (language, materialid) DO UPDATE Set displayname = $1;',
         [displayName, lang, materialid, educationalmaterialid]

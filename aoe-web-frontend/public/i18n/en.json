@@ -37,14 +37,7 @@
     "faq": "Frequently Asked Questions",
     "userMaterials": "My open educational resources",
     "addMaterial": {
-      "main": "Upload a new resource",
-      "files": "Files",
-      "basic": "Basic information",
-      "education": "Educational information",
-      "extended": "Other information",
-      "license": "License",
-      "references": "References",
-      "preview": "Preview and save"
+      "main": "Upload a new resource"
     },
     "editMaterial": {
       "main": "Edit resource",
@@ -238,15 +231,9 @@
       "cancel": "Cancel",
       "close": "Close",
       "delete": "Delete",
-      "discard": "Discard invalid files",
       "next": "Next",
       "previous": "Previous",
       "required": "Required",
-      "retry": "Try again",
-      "pattern": {
-        "url": "Please, provide http:// or https:// prefix",
-        "numeric": "Only numbers are allowed"
-      },
       "min": "At least: ",
       "max": "At most: ",
       "save": "Save",
@@ -261,7 +248,6 @@
       },
       "replaceFile": "Replace file",
       "replaceLink": "Replace link",
-      "uploadActive": "Material upload in progress",
       "uploadError": "Some uploads were interrupted or failed",
       "saveError": "Saving failed. Please try again.",
       "invalidFields": "Fix the invalid fields on the earlier tabs before saving.",
@@ -296,7 +282,6 @@
         "preview": "Preview and save"
       },
       "files": {
-        "alert": "You can upload your OER or link it to the service with this form. In order to upload the OER you need to add information about it and choose a license. This information will help other users to find your OER and give them further information on how to use it. There is a small question mark(?) after each field that will give you additional information when needed. First upload or link your files and then proceed to the basic information section. You can add Finnish, Swedish or English translations for the name and description of your OER with the Language versions key. This will give users with different languages a  better understanding of your OER.",
         "materialName": {
           "label": {
             "fi": "Name in Finnish",
@@ -311,7 +296,6 @@
         },
         "file": {
           "title": ". material",
-          "tooltip": "Download the files that comprise your learning resource. You can also link your learning resource if it is freely available with an open license and long life span. The first file will be the first to show on the preview.",
           "or": "or",
           "inputs": {
             "file": {
@@ -352,12 +336,10 @@
           "notUploaded": "Some files have not been uploaded yet. Upload them on the files tab."
         },
         "uploadedFiles": {
-          "title": "Uploaded files",
           "fileOrLink": "File/link",
           "displayName": "File Name",
           "language": "Language",
-          "subtitles": "Subtitles",
-          "actions": "Actions"
+          "subtitles": "Subtitles"
         }
       },
       "basicDetails": {

@@ -47,8 +47,6 @@ export class MainViewComponent implements OnInit {
         this.recentMaterials = data
       })
     this.materialService.clearEducationalMaterialID()
-    this.materialService.clearUploadedFiles()
-    this.materialService.clearUploadResponses()
   }
 
   setTitle(): void {

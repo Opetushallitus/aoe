@@ -15,7 +15,6 @@ import { catchError, finalize } from 'rxjs/operators'
 import { EducationalMaterialForm } from '@models/educational-material-form'
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal'
 import { ToastService } from '@services/toast.service'
-import { FeatureService } from '@services/feature.service'
 import { LangChangeEvent, TranslateService, TranslatePipe } from '@ngx-translate/core'
 import { Toast } from '@models/translations/toast'
 import { KoodistoService } from '@services/koodisto.service'
@@ -81,7 +80,6 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
   subscriptionRoute: Subscription
   subscriptionTranslateAbort: Subscription
   subscriptionTranslatePermission: Subscription
-  subscriptionUpdateUploadedFiles: Subscription
   subscriptionLanguageChange: Subscription
 
   @ViewChild(EditPreviewComponent) previewTab: EditPreviewComponent
@@ -94,8 +92,7 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private translate: TranslateService,
-    private toastr: ToastService,
-    private featureService: FeatureService
+    private toastr: ToastService
   ) {}
 
   ngOnInit(): void {
@@ -144,15 +141,6 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
 
   private loadMaterial(): void {
     this.materialService.setEducationalMaterialID(this.educationalMaterialID)
-    this.subscriptionUpdateUploadedFiles = this.materialService
-      .updateUploadedFiles(this.educationalMaterialID)
-      .subscribe({
-        error: (err) =>
-          console.error(
-            `Updating the file information of EMID=${this.educationalMaterialID} failed:`,
-            err
-          )
-      })
     this.subscriptionEducationalMaterialEditForm = this.materialService
       .updateEducationalMaterialEditForm(this.educationalMaterialID)
       .subscribe(
@@ -176,12 +164,10 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.materialService.clearEducationalMaterialID()
-    this.materialService.clearUploadedFiles()
     this.subscriptionEducationalMaterialEditForm?.unsubscribe()
     this.subscriptionRoute.unsubscribe()
     this.subscriptionTranslateAbort.unsubscribe()
     this.subscriptionTranslatePermission.unsubscribe()
-    this.subscriptionUpdateUploadedFiles?.unsubscribe()
     this.subscriptionLanguageChange.unsubscribe()
   }
 
@@ -200,23 +186,21 @@ export class EducationalMaterialEditFormComponent implements OnInit, OnDestroy {
     this.aborting = true
     this.confirmModalRef.hide()
     const leave = (): void => void this.router.navigate(['/omat-oppimateriaalit'])
-    this.featureService.newMaterialForm$.subscribe((enabled) => {
-      const deletes = this.discards(enabled)
-      if (!deletes.length) {
-        return leave()
-      }
-      forkJoin(deletes.map((delete$) => delete$.pipe(catchError(() => of(undefined)))))
-        .pipe(finalize(leave))
-        .subscribe()
-    })
+    const deletes = this.discards()
+    if (!deletes.length) {
+      return leave()
+    }
+    forkJoin(deletes.map((delete$) => delete$.pipe(catchError(() => of(undefined)))))
+      .pipe(finalize(leave))
+      .subscribe()
   }
 
-  private discards(enabled: boolean): Observable<unknown>[] {
+  private discards(): Observable<unknown>[] {
     const draftId = this.materialService.getEducationalMaterialID()
     if (this.createdInSession) {
       return draftId ? [this.materialService.deleteEducationalMaterial(draftId)] : []
     }
-    return enabled ? this.uploadsToDiscard() : []
+    return this.uploadsToDiscard()
   }
 
   private uploadsToDiscard(): Observable<unknown>[] {

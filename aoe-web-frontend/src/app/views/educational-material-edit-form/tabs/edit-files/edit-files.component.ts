@@ -27,7 +27,6 @@ import {
 import { MaterialService } from '@services/material.service'
 import { KoodistoService } from '@services/koodisto.service'
 import { AuthService } from '@services/auth.service'
-import { FeatureService } from '@services/feature.service'
 import { Language } from '@models/koodisto/language'
 import { UploadMessage } from '@models/upload-message'
 import { LinkPost } from '@models/link-post'
@@ -37,7 +36,7 @@ import { mimeTypes } from '@constants/mimetypes'
 import { newFileDetailGroup, subtitleGroup } from '../../material-form'
 import { validatorParams } from '@constants/validator-params'
 import { MAX_UPLOAD_SIZE_BYTES, UPLOAD_TIMEOUT_STATUSES } from '@constants/upload'
-import { catchError, mergeAll, tap } from 'rxjs/operators'
+import { catchError, concatAll, tap } from 'rxjs/operators'
 import { FocusRemoverDirective } from '../../../../directives/focus-remover.directive'
 import { NgClass } from '@angular/common'
 import { NgSelectComponent } from '@ng-select/ng-select'
@@ -96,7 +95,6 @@ export class EditFilesComponent implements OnInit, OnDestroy {
   // step advanced with rows that had never been given their material id.
   uploadInProgress: boolean = false
   pendingUploads: number = 0
-  newMaterialForm = false
   createdDraft = false
   saveError = ''
   private destroyed = false
@@ -108,20 +106,14 @@ export class EditFilesComponent implements OnInit, OnDestroy {
     private modalService: BsModalService,
     private router: Router,
     private titleService: Title,
-    private authService: AuthService,
-    private featureService: FeatureService
+    private authService: AuthService
   ) {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true))
   }
 
   ngOnInit(): void {
     this.setTitle()
-    this.featureService.newMaterialForm$.subscribe((enabled: boolean): void => {
-      this.newMaterialForm = enabled
-      if (enabled) {
-        this.materialDetailsArray.addValidators(Validators.required)
-      }
-    })
+    this.materialDetailsArray.addValidators(Validators.required)
     this.updateLanguages()
     this.translate.onLangChange.subscribe((event: LangChangeEvent): void => {
       this.lang = event.lang
@@ -202,8 +194,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
    * Adds material to material details array.
    */
   addMaterial(): void {
-    // Flag off leaves the language for the user to pick, as before.
-    this.materialDetailsArray.push(newFileDetailGroup(this.newMaterialForm ? this.lang : ''))
+    this.materialDetailsArray.push(newFileDetailGroup(this.lang))
   }
 
   /**
@@ -395,7 +386,7 @@ export class EditFilesComponent implements OnInit, OnDestroy {
         ...(control.value.newLink ? [this.linkPost(control)] : [])
       ])
     )
-      .pipe(mergeAll(this.newMaterialForm ? 1 : Infinity))
+      .pipe(concatAll())
       .subscribe()
   }
 

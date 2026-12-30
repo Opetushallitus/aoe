@@ -1,5 +1,4 @@
 export const storageKeys = {
-  newERLSKey: 'aoe.new-educational-resource',
   searchParams: 'aoe.searchParams',
   usedFilters: 'aoe.usedFilters',
   collection: 'aoe.collection',

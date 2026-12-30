@@ -71,14 +71,12 @@ const flag = z.enum(['0', '1']).transform((value) => value === '1')
 const applicationEnv = z
   .object({
     CLOUD_STORAGE_ENABLED: flag,
-    NEW_MATERIAL_FORM_ENABLED: flag.default(false),
     LOG_LEVEL: z.string().min(1),
     NODE_ENV: z.string().min(1),
     PORT_LISTEN: z.coerce.number().int()
   })
   .transform((env) => ({
     isCloudStorageEnabled: env.CLOUD_STORAGE_ENABLED,
-    isNewMaterialFormEnabled: env.NEW_MATERIAL_FORM_ENABLED,
     logLevel: env.LOG_LEVEL,
     nodeEnv: env.NODE_ENV,
     portListen: env.PORT_LISTEN,

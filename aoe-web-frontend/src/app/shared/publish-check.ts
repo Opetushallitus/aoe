@@ -43,33 +43,26 @@ export type PublishCheck = {
   upperSecondaryRequired: boolean
 }
 
-export const publishCheck = (
-  material: PublishCheckInput,
-  { newForm, legacyUpperSecondary }: { newForm: boolean; legacyUpperSecondary: boolean }
-): PublishCheck => {
+export const publishCheck = (material: PublishCheckInput): PublishCheck => {
   const basicEduRequired = passes(subjectsExcept(ignoredSubjects), material.basicStudySubjects)
-  const upperSecondaryRequired = legacyUpperSecondary
-    ? passes(items, material.upperSecondarySchoolSubjectsNew) &&
-      passes(items, material.upperSecondarySchoolModulesNew)
-    : passes(subjectsExcept(ignored2019Subjects), material.upperSecondarySchoolSubjectsNew)
+  const upperSecondaryRequired = passes(
+    subjectsExcept(ignored2019Subjects),
+    material.upperSecondarySchoolSubjectsNew
+  )
   const result = z
     .object({
       name: text,
-      description: requiredIf(newForm, text),
+      description: text,
       files: items,
       pendingFiles: z.undefined().optional(),
-      // Flag off only needs an author row, as before; the old form leaves an empty name as null.
-      authors: newForm ? z.array(z.object({ author: filled.optional() })).nonempty() : items,
+      authors: z.array(z.object({ author: filled.optional() })).nonempty(),
       keywords: items,
       learningResourceTypes: items,
       educationalLevels: items,
       license: filled,
       basicStudyObjectives: requiredIf(basicEduRequired, items),
       basicStudyContents: requiredIf(basicEduRequired, items),
-      upperSecondarySchoolModulesNew: requiredIf(
-        upperSecondaryRequired && !legacyUpperSecondary,
-        items
-      ),
+      upperSecondarySchoolModulesNew: requiredIf(upperSecondaryRequired, items),
       upperSecondarySchoolObjectivesNew: requiredIf(upperSecondaryRequired, items),
       upperSecondarySchoolContentsNew: requiredIf(upperSecondaryRequired, items)
     })

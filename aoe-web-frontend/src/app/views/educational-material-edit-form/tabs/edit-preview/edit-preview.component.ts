@@ -24,7 +24,6 @@ import {
 } from '@models/educational-material-put'
 import { PublishCheck, publishCheck } from '@shared/publish-check'
 import { MaterialService } from '@services/material.service'
-import { FeatureService } from '@services/feature.service'
 import { PreviewRowComponent } from '../../../../components/preview-row/preview-row.component'
 import { FocusRemoverDirective } from '../../../../directives/focus-remover.directive'
 import { DatePipe } from '@angular/common'
@@ -66,8 +65,7 @@ export class EditPreviewComponent implements OnInit {
     private translate: TranslateService,
     private materialService: MaterialService,
     private router: Router,
-    private titleService: Title,
-    private featureService: FeatureService
+    private titleService: Title
   ) {}
 
   ngOnInit(): void {
@@ -81,26 +79,16 @@ export class EditPreviewComponent implements OnInit {
         this.lang = event.lang
         this.setTitle()
       })
-    this.featureService.newMaterialForm$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((enabled) => {
-        this.previewMaterial = toMaterial(this.material, this.materialForm, enabled)
-        this.check = publishCheck(
-          {
-            ...this.previewMaterial,
-            files: this.previewMaterial.fileDetails,
-            pendingFiles: this.previewMaterial.fileDetails?.find((f) => f.newFile || f.newLink)
-          },
-          { newForm: enabled, legacyUpperSecondary: !enabled }
-        )
-        const ageRange = this.previewMaterial.typicalAgeRange
-        if (
-          ageRange?.typicalAgeRangeMin !== undefined ||
-          ageRange?.typicalAgeRangeMax !== undefined
-        ) {
-          this.typicalAgeRange = `${ageRange.typicalAgeRangeMin ?? ''} - ${ageRange.typicalAgeRangeMax ?? ''}`
-        }
-      })
+    this.previewMaterial = toMaterial(this.material, this.materialForm)
+    this.check = publishCheck({
+      ...this.previewMaterial,
+      files: this.previewMaterial.fileDetails,
+      pendingFiles: this.previewMaterial.fileDetails?.find((f) => f.newFile || f.newLink)
+    })
+    const ageRange = this.previewMaterial.typicalAgeRange
+    if (ageRange?.typicalAgeRangeMin !== undefined || ageRange?.typicalAgeRangeMax !== undefined) {
+      this.typicalAgeRange = `${ageRange.typicalAgeRangeMin ?? ''} - ${ageRange.typicalAgeRangeMax ?? ''}`
+    }
   }
 
   setTitle(): void {
@@ -433,8 +421,6 @@ export class EditPreviewComponent implements OnInit {
               .navigate(['/materiaali', this.materialService.getEducationalMaterialID()])
               .then(() => {
                 this.materialService.clearEducationalMaterialID()
-                this.materialService.clearUploadedFiles()
-                this.materialService.clearUploadResponses()
               })
           }
         })

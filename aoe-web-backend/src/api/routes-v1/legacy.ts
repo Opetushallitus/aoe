@@ -60,6 +60,7 @@ export default (router: Router): void => {
     hasAccessToMaterial,
     uploadAttachmentToMaterial
   )
+  /** @deprecated Our frontend no longer calls this. Can be deleted, with decodeLegacyCreateMaterialForm, once the flag removal (AOE-152) is in green-dev. */
   router.post(
     '/material/file',
     checkAuthenticated,

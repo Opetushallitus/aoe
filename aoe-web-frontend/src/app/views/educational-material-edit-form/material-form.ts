@@ -277,8 +277,7 @@ const toAge = (value: string) => (value === '' ? undefined : Number(value))
 
 export const toMaterial = (
   material: EducationalMaterialForm,
-  form: MaterialFormGroup,
-  newMaterialForm: boolean
+  form: MaterialFormGroup
 ): EducationalMaterialForm => {
   const { files, basic, educational, extended, license, basedOn } = form.getRawValue()
   const {
@@ -291,7 +290,7 @@ export const toMaterial = (
     ...files,
     ...basic,
     ...educationalDetails,
-    ...(newMaterialForm && unselectedLevelDetails(educational.educationalLevels)),
+    ...unselectedLevelDetails(educational.educationalLevels),
     ...extended,
     typicalAgeRange: {
       typicalAgeRangeMin: toAge(extended.typicalAgeRange.typicalAgeRangeMin),

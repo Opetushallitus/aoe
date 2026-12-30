@@ -295,31 +295,6 @@
     <!--/preparatory education-->
     @if (hasUpperSecondarySchool) {
       <h3>{{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.title" | translate }}</h3>
-      @if (!newMaterialForm) {
-      <div class="form-group">
-        <div class="form-check">
-          <input
-            type="checkbox"
-            class="form-check-input"
-            id="currentUpperSecondarySchoolSelected"
-            formControlName="currentUpperSecondarySchoolSelected" />
-          <label class="form-check-label" for="currentUpperSecondarySchoolSelected">
-            {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.selection.current" | translate
-            }}
-          </label>
-        </div>
-        <div class="form-check">
-          <input
-            type="checkbox"
-            class="form-check-input"
-            id="newUpperSecondarySchoolSelected"
-            formControlName="newUpperSecondarySchoolSelected" />
-          <label class="form-check-label" for="newUpperSecondarySchoolSelected">
-            {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.selection.new" | translate }}
-          </label>
-        </div>
-      </div>
-      }
       @if (form.controls.currentUpperSecondarySchoolSelected.value === true) {
         <h4>
           {{ "forms.educationalResource.educationalDetails.upperSecondarySchoolEducation.selection.current" | translate }}

@@ -1,6 +1,0 @@
-@use 'mixins';
-
-.group-label {
-  color: #464646;
-  @include mixins.resize(12);
-}

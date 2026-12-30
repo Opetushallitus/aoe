@@ -37,14 +37,7 @@
     "faq": "Vanliga frågor",
     "userMaterials": "Mina lärresurser",
     "addMaterial": {
-      "main": "Publicera en ny lärresurs",
-      "files": "Filer",
-      "basic": "Grunduppgifter",
-      "education": "Utbildningsinfo",
-      "extended": "Andra uppgifter",
-      "license": "Licensuppgifter",
-      "references": "Referens",
-      "preview": "Förhandsvisning och spara"
+      "main": "Publicera en ny lärresurs"
     },
     "editMaterial": {
       "main": "Redigera lärresurs",
@@ -238,15 +231,9 @@
       "cancel": "Annullera",
       "close": "Stäng",
       "delete": "Ta bort",
-      "discard": "Ignorera ogiltiga filer",
       "next": "Nästa",
       "previous": "Föregående",
       "required": "Obligatorisk uppgift",
-      "retry": "Försök igen",
-      "pattern": {
-        "url": "Sätt prefix http:// eller https://",
-        "numeric": "Endast nummer är tillåtna"
-      },
       "min": "Minst: ",
       "max": "Max: ",
       "save": "Spara",
@@ -261,7 +248,6 @@
       },
       "replaceFile": "Byta filen",
       "replaceLink": "Byta länken",
-      "uploadActive": "Uppladdning av material pågår",
       "uploadError": "Vissa uppladdningar avbröts eller misslyckades",
       "saveError": "Sparandet misslyckades. Försök igen.",
       "invalidFields": "Rätta de felaktiga fälten på de tidigare flikarna innan du sparar.",
@@ -296,7 +282,6 @@
         "preview": "Förhandsvisning och spara"
       },
       "files": {
-        "alert": "Du kan spara ditt läromaterial eller länka till det i tjänsten för öppna lärresurser med hjälp av den här blanketten. Inför sparandet av läromaterialet ska du lägga till några uppgifter om läromaterialet samt välja ut en lämplig licens för det. De här uppgifterna gör det lättare för andra användare att hitta ditt läromaterial samt redogör för vad ditt läromaterial kan användas till. Vid varje fält finns ett litet frågetecken där du vid behov kan få tilläggsuppgifter. Ladda först upp filen/filerna eller länka till ditt läromaterial och fortsätt sedan fylla i de grundläggande uppgifterna om ditt material. Med knappen Språkversioner kan du om du så vill lägga till en översättning till finska, svenska eller engelska för namnet och för beskrivningen, så att de användare som använder tjänsten på de här språken kan få en helhetsbild av hurdant ditt material är.",
         "materialName": {
           "label": {
             "fi": "Namn på finska",
@@ -311,7 +296,6 @@
         },
         "file": {
           "title": ". material",
-          "tooltip": "Ladda här upp de filer som ditt läromaterial består av. Du kan också länka till ditt läromaterial om det ligger på en plats där det är öppet och tillgängligt på lång sikt för vem som helst. Den första filen är den som öppnas först vid en förhandsvisning.",
           "or": "eller",
           "inputs": {
             "file": {
@@ -352,12 +336,10 @@
           "notUploaded": "Några filer har inte laddats upp ännu. Ladda upp dem på fliken för filer."
         },
         "uploadedFiles": {
-          "title": "Filer",
           "fileOrLink": "Fil/link",
           "displayName": "Filens namn",
           "language": "Filens språk",
-          "subtitles": "Texting",
-          "actions": "Funktioner"
+          "subtitles": "Texting"
         }
       },
       "basicDetails": {
