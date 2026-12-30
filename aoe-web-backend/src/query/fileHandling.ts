@@ -221,29 +221,6 @@ export const uploadAttachmentToMaterial = async (
   }
 }
 
-// ponytail: legacy v1 route for frontends loaded before the v2 switch, delete after the next deploy
-export const decodeLegacyCreateMaterialForm = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void => {
-  upload.none()(req, res, (err: unknown) => {
-    if (err) {
-      next(new StatusError(400, 'Invalid multipart form', err))
-      return
-    }
-    if (req.body.name !== undefined) {
-      const name = jsonFieldSchema.safeParse(req.body.name)
-      if (!name.success) {
-        next(new StatusError(400, 'Invalid name'))
-        return
-      }
-      req.body.name = name.data
-    }
-    next()
-  })
-}
-
 const uploadFileToBucket = (
   req: Request,
   res: Response,

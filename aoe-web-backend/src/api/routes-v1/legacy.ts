@@ -23,7 +23,6 @@ import { addRating, getRating, getUserRating } from '@/rating/rating'
 import { getUserData, hasAccessToCollection, userInfo } from '@/services/authService'
 import { updateUserSettings } from '@/users/userSettings'
 import {
-  createEducationalMaterial,
   getMaterial,
   getRecentMaterial,
   getUser,
@@ -31,7 +30,7 @@ import {
   updateTermsOfUsage,
   updateUser
 } from '@query/apiQueries'
-import { decodeLegacyCreateMaterialForm, uploadAttachmentToMaterial } from '@query/fileHandling'
+import { uploadAttachmentToMaterial } from '@query/fileHandling'
 import { downloadCollectionThumbnail, downloadEmThumbnail } from '@query/thumbnailHandler'
 import { checkAuthenticated, hasAccessToAOE, hasAccessToMaterial } from '@services/authService'
 import { verifyEmailToken } from '@services/mailService'
@@ -59,13 +58,6 @@ export default (router: Router): void => {
     checkAuthenticated,
     hasAccessToMaterial,
     uploadAttachmentToMaterial
-  )
-  /** @deprecated Our frontend no longer calls this. Can be deleted, with decodeLegacyCreateMaterialForm, once the flag removal (AOE-152) is in green-dev. */
-  router.post(
-    '/material/file',
-    checkAuthenticated,
-    decodeLegacyCreateMaterialForm,
-    createEducationalMaterial
   )
   router.get('/messages/info', aoeRoutes)
   router.get('/metadata/:id', getMetadataExtension)
